@@ -1,0 +1,2 @@
+# Paquetes generados por build.ps1 (se publican como Release, no en el repositorio)
+*.vsix

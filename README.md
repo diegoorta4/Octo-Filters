@@ -1,0 +1,259 @@
+# Octo-Filters
+
+**[English](#english) · [Español](#español)**
+
+> Unofficial extension: not made or endorsed by Remain Software.
+> Extensión no oficial: no es de Remain Software ni está respaldada por ellos.
+
+![Solutions tab grouped by environment and exact type](images/solutions.png)
+
+---
+
+## English
+
+See at a glance which environment each source of an **Octo** task (Remain Software TD/OMS) is in
+and what kind of object it is, and filter or group by both. It also sorts and filters the task list.
+
+### Solutions tab
+
+- **Colour per environment:** bar on the left, soft background and the environment value in colour.
+  - PRG (Development): blue
+  - TEST (Test): purple
+  - TESTC (Clone): amber
+  - TMP (Production): red
+  - Any other environment: grey
+- **Tree:** grouped by **environment** and, inside, by Octo's **exact type** (`*PGM.RPGLE`,
+  `*PGM.SQLRPGLE`, `*FILE.DSPF`, `*FILE.PF`...). Each source is indented under its headers, and
+  every header folds and unfolds with a click.
+- **One line per source:** the name followed by *(Location: LIBRARY)*. Environment, Status and Type
+  are hidden, because the headers already show them.
+- **Filter bar** above the list:
+  - **☑ Filtros y agrupación** (filters and grouping): master switch. Unticked, the list looks
+    exactly as Octo shows it.
+  - **Entorno** (environment): `Todos · PRG · TEST · TESTC · TMP`, with the number of sources of each.
+  - **Tipo** (type): `Todos · Pantallas · Programas · Ficheros · Impresos · Otros`
+    (all, screens, programs, files, printer files, others).
+  - Tick one, several or none (= all) in each row; both rows combine.
+- **Checkout / Promote / Move / Add to Build Queue per group:** four buttons on every group header.
+  - They act on the **ticked** sources of that group (Octo's multi-select checkboxes) or, if none is
+    ticked, on **all** visible sources of the group.
+  - Each one asks for a second click to confirm.
+  - Checkout and Promote then open Octo's Transfer wizard, where you review and confirm as usual.
+    Add to Build Queue adds the sources straight away.
+  - The buttons only drive Octo's own controls (multi-select switch, checkboxes and *Actions*
+    menu). If multi-select was off, it is switched off again afterwards.
+- **Add to Build Queue of one source:** on sources in PRG (development) only, an icon (list with a
+  tick) after Octo's own icons on the source's line, same colour and size as them. One click adds only that source, whatever else is ticked.
+- **Hide duplicates (tables such as Components):** a box next to «Filtros y agrupación». With Octo's
+  «Merge Related Applications» on, a row can be listed twice; ticked, rows equal in every column are
+  shown once (the number shows how many are repeated). It is remembered.
+- **Location on the type header:** when every source of a group is in the same library, it is shown once on the header instead of on each source.
+- **Add to Build Queue from the editor:** right-click inside a source opened from an Octo task and
+  choose «Add to Build Queue». Only that source is added. It needs one window reload after
+  installing, and the source must be opened after that reload.
+- **Light or dark theme:** texts turn black or white to match Octo's real background.
+
+### Task list (Work Management)
+
+![Task list grouped by programmer](images/tasks.png)
+
+- **☑ Ordenar y filtrar** (sort and filter): sorts tasks by application; unticked, the list looks as
+  Octo shows it.
+- **Agrupar por** (group by): none, application, programmer, or both.
+- **App:** filter by application, with the number of tasks of each.
+- **Programador** (programmer): dropdown with search; tick up to 5 programmers. Their tasks are
+  listed together, in the order you ticked them.
+- **All the tasks of the ticked programmers:** Octo loads tasks 50 at a time. With programmers ticked,
+  the extension makes Octo fetch every page and keeps only their tasks, in a single list.
+- On start, Octo's own *Programmer* dropdown is set to **Current**; ticking programmers sets it to
+  **All**, and clearing the filter sets it back to **Current**.
+
+### Settings
+
+`File → Preferences → Settings`, search for **Octo-Filters**. Environments, type categories,
+applications and their colours can be changed there; every feature can be switched off.
+Setting descriptions are shown in English or Spanish, following VS Code's display language.
+
+### How it works
+
+Octo injects `script-injection/plugin_webview_bridge_injection.html` into all its views. The
+extension appends a small script to that file (between `OCTO-FILTERS` markers) that only changes
+what is shown on screen. To load every page of the task list it also adds a few lines to Octo's
+`dist/octo-app/main*.js` (between `/*OCTO-FILTERS:ALL*/` markers). Nothing is changed on the IBM i.
+Everything is undone with the command **Octo-Filters: quitar** or when the extension is
+uninstalled, and re-applied after Octo updates.
+
+---
+
+## Español
+
+Distingue de un vistazo en qué entorno está cada fuente de una tarea en **Octo**
+(Remain Software TD/OMS) y de qué tipo es, y filtra o agrupa por ambos. También ordena y filtra la
+lista de tareas.
+
+### Pestaña Solutions
+
+En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *Environment*:
+
+- **Color por entorno:** barra a la izquierda, fondo suave y valor del entorno en color.
+  - PRG (Desarrollo): azul
+  - TEST (Pruebas): morado
+  - TESTC (Clon): ámbar
+  - TMP (Producción): rojo
+  - Cualquier otro entorno: gris
+- **Árbol:** agrupado por **entorno** y, dentro, por el **type exacto** de Octo (`*PGM.RPGLE`,
+  `*PGM.SQLRPGLE`, `*FILE.DSPF`, `*FILE.PF`...), con el color de su categoría. Cada fuente sale
+  sangrado debajo de sus cabeceras, y cada cabecera se pliega y despliega con un clic.
+- **Una línea por fuente:** el nombre y, a su derecha, *(Location: LIBRERÍA)*. Environment, Status y
+  Type se ocultan, porque ya salen en las cabeceras (ajuste `fuentesEnUnaLinea`).
+- **Barra de filtros** encima de la lista:
+  - **☑ Filtros y agrupación**: casilla general. Desmarcada, la lista se ve tal cual la muestra Octo:
+    orden original, sin grupos y sin ocultar nada.
+  - **Entorno:** `Todos · PRG · TEST · TESTC · TMP`, con el número de fuentes de cada uno.
+  - **Tipo:** `Todos · Pantallas · Programas · Ficheros · Impresos · Otros`.
+  - En cada fila se pueden marcar uno, varios o ninguno (= Todos). Las dos filas se combinan:
+    por ejemplo, *Programas* de *PRG* y *TESTC*.
+- **Checkout / Promote / Move / Add to Build Queue de un grupo:** cada cabecera de grupo lleva cuatro botones.
+  - Actúan sobre los fuentes **marcados** de ese grupo (casillas de la selección múltiple de Octo).
+    Si no hay ninguno marcado en el grupo, sobre **todos** los visibles del grupo (respetando los
+    filtros de Entorno y Tipo). Los marcados de otros grupos se desmarcan.
+  - Con la selección múltiple apagada no cuenta nada marcado: se coge todo el grupo. Al apagarla y
+    volver a encenderla, las casillas salen desmarcadas (Octo las recordaba ocultas).
+  - Activan la selección múltiple de Octo si hace falta y eligen la opción en su menú *Actions*:
+    *Transfer → Checkout / Promote / Move* o *Add to Build Queue*.
+  - Los tres piden confirmar con un segundo clic («¿Promote de N? Pulsa otra vez», «¿Añadir N?
+    Pulsa otra vez»...); si no se pulsa otra vez en 4 segundos, se cancela.
+  - Después, Checkout, Promote y Move abren el asistente de Transfer de Octo con todos ellos, y ahí se
+    revisa y confirma como siempre. Add to Build Queue no tiene asistente en Octo: se añade directamente.
+  - Si la selección múltiple estaba apagada, se vuelve a apagar al terminar; si la tenías
+    encendida, se queda como estaba.
+  - Se pueden quitar con el ajuste `botonesGrupo`.
+- **Add to Build Queue de un solo fuente:** en los fuentes de **PRG** (desarrollo), al final de los
+  iconos de Octo de su línea, hay un icono (lista con un check) del mismo color y tamaño que ellos.
+  - **Un clic** lo añade directamente, sin confirmación: solo ese fuente, aunque haya otros marcados
+    (esos se desmarcan).
+  - Funciona igual que el botón de grupo: si la selección múltiple estaba apagada, se vuelve a apagar.
+  - Se quita con el mismo ajuste `botonesGrupo`.
+- Cada usuario conserva su elección (casilla, filtros, grupos plegados). La lista de tareas no:
+  empieza siempre de cero al iniciar o recargar.
+- **Ocultar duplicados (tablas como Components):** casilla junto a «Filtros y agrupación».
+  - Con «Merge Related Applications» de Octo encendido (busca también en las aplicaciones
+    relacionadas), Octo puede listar la misma fila dos veces.
+  - Marcada, de las filas iguales en todas las columnas se ve solo la primera; las demás se ocultan y
+    no cuentan en grupos ni filtros. Entre paréntesis, cuántas hay repetidas.
+  - Se recuerda, y funciona también con «Filtros y agrupación» desmarcado.
+- **Location en la cabecera del tipo:** si todos los fuentes de un grupo están en la misma biblioteca, se ve una vez en la cabecera («(Location: DORMOD)») y no en cada fuente. Con bibliotecas distintas, cada fuente lleva la suya.
+- **Add to Build Queue desde el editor:** clic derecho dentro de un fuente abierto desde una tarea de
+  Octo → «Add to Build Queue». Añade solo ese fuente a la Build Queue de su tarea.
+  - Tras instalar hay que recargar la ventana una vez, y abrir el fuente después de recargar.
+  - Si no puede leer el objeto o la tarea del fuente, avisa y no añade nada (nunca la tarea entera).
+- **Tema claro u oscuro:** el texto de la barra y de las cabeceras se pone negro o blanco según el
+  fondo real de Octo, y cambia solo si cambias de tema. El texto de los botones activos también se
+  adapta al color de cada botón.
+
+### Lista de tareas (Work Management, a la izquierda)
+
+Encima de la lista de tareas aparece otra barra:
+
+- **☑ Ordenar y filtrar**: ordena las tareas por aplicación (las de `octoFilters.apps` primero, en
+  ese orden, y después el resto por orden alfabético). Dentro de cada aplicación se mantiene el orden
+  de Octo. Desmarcada, la lista se ve tal cual la muestra Octo.
+- **Agrupar por**: Sin agrupar, App, Programador, App y programador, o Programador y app.
+  Las cabeceras se pliegan y despliegan con un clic.
+- **App:** `Todas · …`, con el número de tareas de cada una. Se pueden marcar una, varias o
+  ninguna (= Todas). El valor de *App:* de cada tarea sale en el color de su aplicación.
+- **Programador:** desplegable con todos los programadores (los del filtro *Current* de Octo y los
+  de las tareas de la lista), con buscador. Se marcan con un ✓, hasta 5 a la vez
+  (ajuste `maxProgramadores`). «Quitar filtro» vuelve a mostrarlos todos.
+  - Marcar casillas no carga nada: la selección se aplica de una vez con **Filtrar**, al pulsar
+    fuera o al volver a pulsar el desplegable. **Escape** la descarta.
+  - Con programadores marcados, la lista sale ordenada por programador en el orden en que se
+    marcaron y, dentro de cada uno, por App. El filtro de App se combina con el de programador.
+  - Al marcar el primer programador, «Agrupar por» pasa a **Programador** (si la agrupación no lo
+    incluía ya). Se puede cambiar después.
+- **Todas las tareas de los programadores marcados:** Octo carga las tareas de 50 en 50 (el servidor
+  de TD/OMS no admite páginas más grandes). Con programadores marcados, la extensión hace que Octo
+  pida todas las páginas, se quede solo con las tareas de esos programadores y las muestre en una
+  sola lista, sin paginador. Sin programadores marcados, la lista va como siempre, por páginas.
+  Se puede desactivar con `tareasCargarTodas`.
+- **Relación con el desplegable *Programmer* de Octo** (que filtra en el servidor):
+  - Al iniciar o recargar, la lista empieza como al abrirla (sin filtros) y el de Octo se pone en
+    **Current**.
+  - Al marcar programadores en la extensión, el de Octo pasa a **All** (si no, solo llegarían las
+    tareas de un programador).
+  - Al quitar el filtro (o desmarcar el último), el de Octo vuelve a **Current**.
+- Si no hay tareas que mostrar, la barra sigue funcionando y lo avisa.
+
+### Tipos
+
+El tipo se obtiene de la columna *Type* de Octo (`*PGM.RPGLE`, `*FILE.DSPF`...).
+Se mira primero el atributo (RPGLE, DSPF, PF...) y, si no hay, el tipo de objeto (*PGM, *FILE...):
+
+| Categoría | Incluye por defecto |
+|-----------|---------------------|
+| Pantallas | DSPF |
+| Programas | RPGLE, SQLRPGLE, RPG, SQLRPG, RPG38, CLLE, CLP, CL, CBLLE, SQLCBLLE, CBL, *PGM, *SRVPGM, *MODULE |
+| Ficheros  | PF, LF, PF38, LF38, TABLE, VIEW, INDEX, *FILE |
+| Impresos  | PRTF |
+| Otros     | todo lo demás |
+
+### Uso
+
+1. Instala la extensión (Marketplace, o Extensiones → `...` → **Install from VSIX...**).
+2. Se aplica sola al arrancar VS Code. Cierra y vuelve a abrir la tarea en Octo.
+
+Cuando Octo se actualiza, la extensión vuelve a aplicar el parche al arrancar VS Code.
+
+### Ajustes
+
+`Archivo → Preferencias → Configuración`, y busca **Octo-Filters**. Las descripciones salen en
+español o en inglés, según el idioma de VS Code:
+
+| Ajuste | Para qué |
+|--------|----------|
+| `octoFilters.entornos` | Entornos: código, etiqueta, color y orden de los grupos |
+| `octoFilters.tipos` | Categorías de tipo: nombre, color y qué atributos o tipos de objeto incluye |
+| `octoFilters.apps` | Aplicaciones de la lista de tareas: código, color y orden |
+| `octoFilters.tareasOrdenarPorDefecto` | Estado inicial de la casilla «Ordenar y filtrar» de la lista de tareas |
+| `octoFilters.tareasAgrupacionPorDefecto` | Agrupación inicial de la lista de tareas (ninguna, app, programador, app-programador, programador-app) |
+| `octoFilters.maxProgramadores` | Máximo de programadores que se pueden marcar a la vez (5 por defecto) |
+| `octoFilters.tareasCargarTodas` | Con programadores marcados, cargar todas las páginas y mostrar solo sus tareas en una sola lista (activado por defecto) |
+| `octoFilters.tareasPorPagina` | Tareas que Octo pide de una vez en la lista de tareas. Experimental. 0 (por defecto) = como Octo, 50 por página. El servidor rechazó 200, 999 y 1000: si pruebas otro valor y la lista sale vacía, vuelve a 0 |
+| `octoFilters.botonesGrupo` | Botones Checkout, Promote, Move y Add to Build Queue en las cabeceras de grupo de Solutions, e icono de Add to Build Queue en cada fuente (activado por defecto) |
+| `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
+| `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |
+| `octoFilters.filtrosActivosPorDefecto` | Estado inicial de la casilla «Filtros y agrupación» |
+| `octoFilters.colorTexto` | Color del texto de la barra y de las cabeceras. `auto` (por defecto): negro con tema claro y blanco con tema oscuro. También admite un color fijo |
+
+Los valores «por defecto» solo cuentan la primera vez. Después manda lo que cada uno elija en la propia barra.
+
+### Comandos
+
+- **Octo-Filters: aplicar colores en Octo**
+- **Octo-Filters: quitar (dejar Octo como estaba)**
+
+Al desinstalar la extensión, Octo también queda como estaba.
+
+### Cómo funciona
+
+Octo inserta el fichero `script-injection/plugin_webview_bridge_injection.html` en todas sus
+ventanas. La extensión añade al final de ese fichero un pequeño script, entre marcadores
+`OCTO-FILTERS`. El script cambia el aspecto (clases, colores y orden en pantalla). Los botones
+Checkout / Promote / Move / Add to Build Queue de grupo solo pulsan controles de Octo (interruptor de
+selección múltiple, casillas y menú *Actions*): la transferencia o el Build Queue los hace Octo.
+
+Para cargar todas las páginas (`tareasCargarTodas`) añade unas líneas a la función de Octo que pide
+las tareas (`dist/octo-app/main*.js`, entre los comentarios `/*OCTO-FILTERS:ALL*/` y
+`/*OCTO-FILTERS:ALL-END*/`): si el script le da un filtro (hay programadores marcados), después de
+la página 1 pide las siguientes, de 50 en 50, y se queda solo con las tareas que lo pasan.
+Se quita borrando ese bloque, al desactivar el ajuste, con «Octo-Filters: quitar» o al desinstalar.
+
+Solo si se pone `tareasPorPagina` distinto de 0, cambia además un único número en el código de Octo
+(`dist/octo-app/main*.js`: `recordsPerPage=50` pasa a `recordsPerPage=/*OCTO-FILTERS:50*/N`),
+dejando el valor original anotado para poder deshacerlo. Con 0 (por defecto) el código de Octo no
+se toca. No toca nada en el IBM i.
+
+Es un apaño temporal, a la espera de que Remain Software incluya esta función en Octo.
+El registro de lo que hace está en **Ver → Salida → Octo-Filters**.
+
+*Las imágenes son de ejemplo, con datos inventados. / Images are examples with made-up data.*

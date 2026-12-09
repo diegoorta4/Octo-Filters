@@ -1,0 +1,1617 @@
+/*
+ * Octo – Environment / type highlighting, filtering & grouping
+ * ------------------------------------------------------------
+ * Works in the Octo work-management webviews on:
+ *   A) the "Solutions" list of a task (cards with "Environment: XXX  Type: *PGM.RPGLE")
+ *   B) any table with an "Environment" column header
+ * For each list:
+ *   - every item is coloured by its environment (left bar + tint + coloured value)
+ *   - grouped as a tree: environment, then exact Octo type (*PGM.RPGLE...), one line per
+ *     solution, with Checkout / Promote / Add to Build Queue buttons on every group header
+ *   - toolbar: master switch "Filtros y agrupación" and multi-select filter chips per
+ *     environment and per type category
+ *   - with the master switch off the list is shown exactly as Octo renders it
+ *     (original order, nothing hidden, no group headers)
+ *
+ * Pure DOM: it only relies on the visible labels ("Environment:", "Type:" ...)
+ * and re-applies itself whenever Angular re-renders (MutationObserver).
+ */
+(function () {
+  'use strict';
+  if (window.__octoEnvGroups) { return; }
+  window.__octoEnvGroups = true;
+
+  // ---- Configuration -------------------------------------------------------
+  // window.__octoEnvConfig is written by the "Octo-Filters" VS Code extension
+  // from the user's settings; without it the defaults below are used.
+  var CFG = window.__octoEnvConfig || {};
+  var UNKNOWN_COLOR = '#9ca3af';
+
+  // Environments, in group order. Unknown environments go last, in grey.
+  var ENVIRONMENTS = (Array.isArray(CFG.environments) && CFG.environments.length ? CFG.environments : [
+    { name: 'PRG',   label: 'Desarrollo', color: '#3b82f6' },
+    { name: 'TEST',  label: 'Pruebas',    color: '#a855f7' },
+    { name: 'TESTC', label: 'Clon',       color: '#f59e0b' },
+    { name: 'TMP',   label: 'Producción', color: '#ef4444' }
+  ]).filter(function (e) { return e && e.name; }).map(function (e) {
+    return { name: String(e.name).trim().toUpperCase(), label: e.label || '', color: e.color || UNKNOWN_COLOR };
+  });
+
+  // Type categories, in group order. "match" = attributes (RPGLE, DSPF...) or
+  // object types (*PGM, *FILE...). Attributes are checked first.
+  var OTHER_TYPE = 'Otros';
+  var TYPES = (Array.isArray(CFG.types) && CFG.types.length ? CFG.types : [
+    { name: 'Pantallas', color: '#22d3ee', match: ['DSPF'] },
+    { name: 'Programas', color: '#34d399', match: ['RPGLE', 'SQLRPGLE', 'RPG', 'SQLRPG', 'RPG38', 'CLLE', 'CLP', 'CL', 'CBLLE', 'SQLCBLLE', 'CBL', '*PGM', '*SRVPGM', '*MODULE'] },
+    { name: 'Ficheros',  color: '#f472b6', match: ['PF', 'LF', 'PF38', 'LF38', 'TABLE', 'VIEW', 'INDEX', '*FILE'] },
+    { name: 'Impresos',  color: '#a3e635', match: ['PRTF'] }
+  ]).filter(function (t) { return t && t.name; }).map(function (t) {
+    return {
+      name: String(t.name).trim(), color: t.color || UNKNOWN_COLOR,
+      match: (t.match || []).map(function (m) { return String(m).trim().toUpperCase(); })
+    };
+  });
+
+  // Applications (App: in the task list), in sort order. Unknown apps go last, alphabetically.
+  var APPS = (Array.isArray(CFG.apps) && CFG.apps.length ? CFG.apps : [
+    { name: 'ENTCF', label: '', color: '#2dd4bf' },
+    { name: 'ENTSF', label: '', color: '#f472b6' }
+  ]).filter(function (a) { return a && a.name; }).map(function (a) {
+    return { name: String(a.name).trim().toUpperCase(), label: a.label || '', color: a.color || UNKNOWN_COLOR };
+  });
+
+  var COLORIZE = CFG.colorize !== false;
+  var GROUP_TRANSFER = CFG.groupTransfer !== false;   // Checkout / Promote buttons on Solutions groups
+  var COMPACT_CARDS = CFG.compactCards !== false;     // Solutions: one line per source
+  // Solutions are always grouped by environment and, inside, by exact Octo type (*PGM.RPGLE...).
+  var SOL_GROUP = 'env,otype';
+
+  var CARD_ENV_LABELS = ['environment:', 'env:'];   // label before the value, lower case
+  var CARD_TYPE_LABELS = ['type:'];
+  var CARD_SELECTOR = '[id^="compMedia"]';          // one Solution card in a task
+  var TASK_SELECTOR = 'tdoms-task';                 // one task in the Work Management list
+  var TASK_APP_LABELS = ['app:'];
+  var TASK_PROG_LABELS = ['programmer:'];
+  var PROG_COLOR = '#94a3b8';                       // programmer group headers
+
+  function readState(key) {
+    try { var s = JSON.parse(localStorage.getItem(key)); return s && typeof s === 'object' ? s : null; } catch (e) { return null; }
+  }
+
+  // ---- Views (one per kind of list), each with its own persisted state ------
+  // state.enabled: master switch; state.filters[dim]: selected values (empty = all);
+  // state.collapsed[path]: folded group.
+
+  // A) Solutions of a task (and tables with an Environment column)
+  var SOL = {
+    key: 'octoEnvGroups.v1',
+    dims: ['env', 'type'],
+    dimLabel: { env: 'Entorno', type: 'Tipo' },
+    allLabel: 'Todos',
+    state: { enabled: CFG.filtersEnabled !== false, groupBy: SOL_GROUP,
+             filters: { env: [], type: [] }, collapsed: {}, dedupe: false },
+    groupDims: function () { return SOL_GROUP.split(','); },
+    sortDims: function () { return []; },              // switch off = original Octo order
+    line1: function (l1, bar) {
+      l1.appendChild(masterSwitch(this, 'Filtros y agrupación'));
+      // Tables (e.g. Components): Octo's «Merge Related Applications» can list a row twice.
+      if (bar && bar.dataset.oegTable === '1') { l1.appendChild(dedupeSwitch(this, bar)); }
+    },
+    extraSig: function (counts, bar) { return bar && bar.dataset.oegTable === '1' ? [this.state.dedupe, bar.dataset.oegDups] : null; }
+  };
+  (function load(state) {
+    var saved = readState(SOL.key);
+    if (!saved) { return; }
+    if (typeof saved.enabled === 'boolean') { state.enabled = saved.enabled; }
+    if (saved.filters && !Array.isArray(saved.filters) && typeof saved.filters === 'object') {
+      SOL.dims.forEach(function (d) { if (Array.isArray(saved.filters[d])) { state.filters[d] = saved.filters[d]; } });
+    } else if (Array.isArray(saved.filters)) {                                                    // v0.2
+      state.filters.env = saved.filters;
+    } else if (typeof saved.filter === 'string' && saved.filter !== '*') {                        // v0.1
+      state.filters.env = [saved.filter];
+    }
+    if (saved.collapsed && typeof saved.collapsed === 'object') { state.collapsed = saved.collapsed; }
+    if (typeof saved.dedupe === 'boolean') { state.dedupe = saved.dedupe; }
+  })(SOL.state);
+
+  // B) Task list (Work Management, left side): sort, filter and group by application
+  //    and programmer. Programmers are chosen in a dropdown with ticks (max MAX_PROGRAMMERS).
+  var MAX_PROGRAMMERS = Math.max(1, +CFG.maxProgrammers || 5);
+  var TASK_GROUP_OPTIONS = [
+    ['none', 'Sin agrupar'], ['app', 'App'], ['prog', 'Programador'],
+    ['app,prog', 'App y programador'], ['prog,app', 'Programador y app']
+  ];
+  function validTaskGroup(g) { return TASK_GROUP_OPTIONS.some(function (o) { return o[0] === g; }); }
+  var TASKS = {
+    key: 'octoFilters.tasks.v1',
+    dims: ['app', 'prog'],
+    chipDims: ['app'],                                  // 'prog' uses the dropdown instead of chips
+    strictDims: ['prog'],                               // selected programmers apply even if absent
+    dimLabel: { app: 'App', prog: 'Programador' },
+    allLabel: 'Todas',
+    state: { enabled: CFG.tasksEnabled !== false,
+             groupBy: validTaskGroup(CFG.tasksGroupBy) ? CFG.tasksGroupBy : (CFG.tasksGrouped === true ? 'app' : 'none'),
+             filters: { app: [], prog: [] }, collapsed: {} },
+    groupDims: function () { return this.state.groupBy === 'none' ? [] : this.state.groupBy.split(','); },
+    // Not grouped: sorted by app (ENTCF, ENTSF, ...). With programmers selected: all tasks of the
+    // first one marked, then the next one..., each by app.
+    sortDims: function () { return this.state.filters.prog.length ? ['prog', 'app'] : ['app']; },
+    line1: function (l1) {
+      var self = this;
+      l1.appendChild(masterSwitch(this, 'Ordenar y filtrar'));
+      if (!this.state.enabled) { return; }
+      var gl = document.createElement('span'); gl.textContent = ' Agrupar por:'; l1.appendChild(gl);
+      var sel = document.createElement('select'); sel.className = 'oeg-select';
+      TASK_GROUP_OPTIONS.forEach(function (o) {
+        var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1];
+        if (o[0] === self.state.groupBy) { op.selected = true; }
+        sel.appendChild(op);
+      });
+      sel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      sel.addEventListener('change', function () { self.state.groupBy = sel.value; save(self); schedule(true); });
+      l1.appendChild(sel);
+    },
+    extraSig: function (counts) { return [this.state.filters.prog, programmerOptions(counts), dd.open, dd.pending]; },
+    extraLines: function (bar, counts) { bar.appendChild(programmerLine(this, counts)); }
+  };
+  // Task list state is NOT restored: every start / reload begins as when first opened
+  // (default settings, no filters, Octo's programmer dropdown on Current).
+
+  function save(view) { try { localStorage.setItem(view.key, JSON.stringify(view.state)); } catch (e) { /* ignore */ } }
+
+  function masterSwitch(view, text) {
+    var master = document.createElement('label'); master.className = 'oeg-master';
+    master.title = 'Desmarcado: la lista se ve tal cual la muestra Octo';
+    var mcb = document.createElement('input'); mcb.type = 'checkbox'; mcb.checked = !!view.state.enabled;
+    mcb.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    mcb.addEventListener('change', function () {
+      view.state.enabled = mcb.checked; save(view); schedule(true);
+      if (view === TASKS && TASKS.state.filters.prog.length) { reloadOctoTasks(); }   // filter on/off in Octo's load
+    });
+    master.appendChild(mcb); master.appendChild(document.createTextNode(text));
+    return master;
+  }
+  /** «Ocultar duplicados» of a table: rows equal in every column are shown once. */
+  function dedupeSwitch(view, bar) {
+    var lab = document.createElement('label'); lab.className = 'oeg-master oeg-dedupe';
+    lab.title = 'Oculta las filas repetidas (iguales en todas las columnas), p. ej. con «Merge Related Applications» de Octo';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!view.state.dedupe;
+    cb.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    cb.addEventListener('change', function () { view.state.dedupe = cb.checked; save(view); schedule(true); });
+    var n = +bar.dataset.oegDups || 0;
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode('Ocultar duplicados' + (n ? ' (' + n + ')' : '')));
+    return lab;
+  }
+
+  function envInfo(name) {
+    for (var i = 0; i < ENVIRONMENTS.length; i++) {
+      if (ENVIRONMENTS[i].name === name) { return { idx: i, color: ENVIRONMENTS[i].color, label: ENVIRONMENTS[i].label }; }
+    }
+    return { idx: ENVIRONMENTS.length, color: UNKNOWN_COLOR, label: '' };
+  }
+  function typeInfo(name) {
+    for (var i = 0; i < TYPES.length; i++) {
+      if (TYPES[i].name === name) { return { idx: i, color: TYPES[i].color, label: '' }; }
+    }
+    return { idx: TYPES.length, color: UNKNOWN_COLOR, label: '' };
+  }
+  function appInfo(name) {
+    for (var i = 0; i < APPS.length; i++) {
+      if (APPS[i].name === name) { return { idx: i, color: APPS[i].color, label: APPS[i].label }; }
+    }
+    return { idx: APPS.length, color: UNKNOWN_COLOR, label: '' };
+  }
+  function info(dim, value) {
+    if (dim === 'prog') {
+      // Programmers: the ones selected first, in the order they were marked; the rest alphabetical.
+      var p = TASKS.state.filters.prog.indexOf(value);
+      return { idx: p < 0 ? MAX_PROGRAMMERS + 1 : p, color: PROG_COLOR, label: '' };
+    }
+    if (dim === 'otype') {
+      // Exact Octo type (*PGM.RPGLE...): ordered and coloured by its category, then alphabetical.
+      var ti = typeInfo(classifyType(value));
+      return { idx: ti.idx, color: ti.color, label: '' };
+    }
+    return dim === 'env' ? envInfo(value) : dim === 'app' ? appInfo(value) : typeInfo(value);
+  }
+  /** "*pgm . rpgle" -> "*PGM.RPGLE"; empty -> "(sin type)". */
+  function exactType(raw) {
+    return norm(raw).toUpperCase().replace(/\s+/g, '') || '(sin type)';
+  }
+  function caption(dim, value, sep) {
+    var i = info(dim, value);
+    return value + (i.label ? sep + i.label : '');
+  }
+
+  /** "*PGM.RPGLE" -> "Programas"; "*FILE" -> "Ficheros"; unknown -> "Otros". */
+  function classifyType(raw) {
+    var t = norm(raw).toUpperCase().replace(/\s+/g, '');
+    if (!t) { return OTHER_TYPE; }
+    var parts = t.split('.');
+    var obj = parts[0];
+    var attr = parts.length > 1 ? parts[parts.length - 1] : '';
+    var i;
+    if (attr) {
+      for (i = 0; i < TYPES.length; i++) { if (TYPES[i].match.indexOf(attr) >= 0) { return TYPES[i].name; } }
+    }
+    for (i = 0; i < TYPES.length; i++) { if (TYPES[i].match.indexOf(obj) >= 0) { return TYPES[i].name; } }
+    return OTHER_TYPE;
+  }
+
+  function norm(t) { return (t || '').replace(/ /g, ' ').trim(); }
+
+  // ---- Styles --------------------------------------------------------------
+  // Text of toolbar and group headers: fixed colour from the settings, or
+  // automatic (black on light backgrounds, white on dark ones), see applyTheme().
+  var FIXED_FG = CFG.textColor && String(CFG.textColor).toLowerCase() !== 'auto' ? CFG.textColor : null;
+  var FG = 'var(--oeg-fg,#ffffff)';
+  var TINT = 'linear-gradient(color-mix(in srgb,var(--oeg-c) 10%,transparent),color-mix(in srgb,var(--oeg-c) 10%,transparent))';
+  var css = [
+    // table rows
+    'tr.oeg-item > td:first-child{box-shadow:inset 4px 0 0 var(--oeg-c);}',
+    'tr.oeg-item{background-image:' + TINT + ';}',
+    // solution cards
+    '.oeg-card{box-shadow:inset 5px 0 0 var(--oeg-c) !important;background-image:' + TINT + ' !important;padding-left:6px;}',
+    // Compact Solutions card: one line «name  LIBRARY  (warning icons)». The Environment / Status /
+    // Type line is hidden (environment and type are already the group headers).
+    '.oeg-details-off{display:none !important;}',
+    '.oeg-loc{margin-left:8px;margin-right:6px;white-space:nowrap;}',
+    '.oeg-loc-up .oeg-loc{display:none !important;}',
+    '.oeg-gloc{margin-left:10px;font-weight:normal;opacity:.85;white-space:nowrap;}',
+    // environment value
+    '.oeg-envval{color:var(--oeg-c) !important;font-weight:700 !important;}',
+    // Light theme: coloured text (environment / App value) a bit darker, to read well on white.
+    'body.oeg-light .oeg-envval{color:color-mix(in srgb,var(--oeg-c) 70%,#000) !important;}',
+    '.oeg-hidden{display:none !important;}',
+    '.oeg-dup{display:none !important;}',                 // repeated table row («Ocultar duplicados»)
+    '.oeg-dedupe{margin-left:14px;}',
+    // group headers
+    '.oeg-group{cursor:pointer;user-select:none;font-weight:600;font-size:12px;color:' + FG + ' !important;}',
+    'tr.oeg-group > td,div.oeg-group{padding:4px 8px !important;border-top:2px solid var(--oeg-c) !important;',
+    '  background:color-mix(in srgb,var(--oeg-c) 24%,transparent) !important;}',
+    'div.oeg-group{margin-top:6px;}',
+    'div.oeg-group.oeg-l1{margin-top:2px;margin-left:18px;border-top-width:1px !important;background:color-mix(in srgb,var(--oeg-c) 14%,transparent) !important;}',
+    // Solutions inside the tree: one step further right than the type header (18px).
+    '.oeg-nested{margin-left:36px !important;}',
+    'tr.oeg-group.oeg-l1 > td{padding-left:26px !important;border-top-width:1px !important;background:color-mix(in srgb,var(--oeg-c) 14%,transparent) !important;}',
+    '.oeg-caret{display:inline-block;width:14px;transition:transform .15s;}',
+    '.oeg-group.oeg-collapsed .oeg-caret{transform:rotate(-90deg);}',
+    // group Checkout / Promote buttons (Solutions)
+    '.oeg-gact{float:right;display:inline-flex;gap:4px;}',
+    '.oeg-gbtn{border:1px solid var(--oeg-c,#888);background:transparent;color:' + FG + ' !important;border-radius:10px;padding:0 8px;font-size:11px;font-weight:600;cursor:pointer;line-height:16px;}',
+    '.oeg-gbtn:hover{background:var(--oeg-c,#888);color:var(--oeg-on-fg,#fff) !important;}',
+    '.oeg-gbtn:disabled{opacity:.5;cursor:wait;}',
+    '.oeg-gbtn i{margin-right:4px;font-size:10px;}',
+    // While a group button drives Octo's «Actions» menu, the menu is invisible (it still gets the clicks).
+    'body.oeg-menu-silent .octo-context-menu-panel,body.oeg-menu-silent .mat-mdc-menu-panel,' +
+    'body.oeg-menu-silent .cdk-overlay-backdrop{opacity:0 !important;transition:none !important;animation:none !important;}',
+    // group button waiting for its confirmation click
+    '.oeg-gbtn.oeg-armed{background:var(--oeg-c,#888);color:var(--oeg-on-fg,#fff) !important;outline:2px solid ' + FG + ';}',
+    // «Add to Build Queue» icon of one solution, after Octo's icons on the name line
+    // It is a copy of the holder of Octo's last icon (same look); only a pointer and the click flash are ours.
+    '.oeg-bq1{cursor:pointer !important;}',
+    'span.oeg-bq1:not([class*=" "]){margin-left:4px;}',
+    // Same hover as Octo's icon buttons (.btn-link:hover in Octo: #e806f0), also over our inline icon colour.
+    '.oeg-bq1:hover,.oeg-bq1:hover i,.oeg-bq1:hover svg{color:#e806f0 !important;}',
+    '.oeg-bq1.oeg-armed,.oeg-bq1.oeg-armed i,.oeg-bq1.oeg-armed svg{color:var(--oeg-c,#888) !important;}',
+    // Octo's «Select All / Actions» row is sticky without a background: it painted over our bar.
+    '[id^="solutionsContainer"] [id^="header-row"]{background-color:var(--vscode-editor-background,#1e1e1e) !important;}',
+    '.oeg-toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100000;background:#333;color:#fff;border:1px solid #888;border-radius:6px;padding:6px 12px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.4);}',
+    // toolbar
+    '.oeg-bar{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px;font-size:12px;color:' + FG + ' !important;}',
+    '.oeg-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}',
+    '.oeg-bar label,.oeg-bar span{color:' + FG + ' !important;}',
+    '.oeg-dim{min-width:52px;opacity:.85;}',
+    '.oeg-master{display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:600;}',
+    '.oeg-select{background:var(--oeg-sel-bg,#2b2b2b);color:' + FG + ';border:1px solid var(--oeg-sel-bd,#555);border-radius:4px;font-size:12px;padding:0 4px;}',
+    '.oeg-chip{border:1px solid var(--oeg-c,#888);background:transparent;color:' + FG + ' !important;border-radius:12px;padding:1px 9px;cursor:pointer;font-size:12px;}',
+    // active chip: text black or white depending on the chip colour
+    '.oeg-chip.oeg-on{background:var(--oeg-c,#888);color:var(--oeg-on-fg,#fff) !important;}',
+    '.oeg-chip.oeg-on span{color:var(--oeg-on-fg,#fff) !important;}',
+    '.oeg-chip .oeg-n{opacity:.8;margin-left:4px;}',
+    // programmer dropdown
+    '.oeg-dd-btn{cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 6px;}',
+    '.oeg-dd-panel{flex-basis:100%;margin-top:2px;background:var(--oeg-sel-bg,#2b2b2b);border:1px solid var(--oeg-sel-bd,#555);border-radius:4px;padding:4px;}',
+    '.oeg-dd-search{width:100%;box-sizing:border-box;margin-bottom:4px;background:transparent;color:' + FG + ';border:1px solid var(--oeg-sel-bd,#555);border-radius:3px;font-size:12px;padding:1px 4px;}',
+    '.oeg-dd-list{max-height:200px;overflow-y:auto;}',
+    '.oeg-dd-item{display:flex;align-items:center;gap:6px;padding:1px 2px;cursor:pointer;white-space:nowrap;}',
+    '.oeg-dd-item.oeg-dis{opacity:.45;cursor:default;}',
+    '.oeg-dd-item .oeg-n{opacity:.7;}',
+    '.oeg-dd-foot{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;opacity:.85;}',
+    '.oeg-dd-foot a{color:' + FG + ' !important;}',
+    '.oeg-note{flex-basis:100%;font-size:11px;font-style:italic;opacity:.8;}',    // All pages of the task list loaded into one (see patcher.js): Octo's pager is useless.
+    'body.oeg-all-loaded pagination{display:none !important;}'
+  ].join('\n');
+
+  function addStyles() {
+    if (document.getElementById('oeg-style')) { return; }
+    var st = document.createElement('style');
+    st.id = 'oeg-style';
+    st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  // ---- Filters -------------------------------------------------------------
+  // Selected values of a dimension that exist in this list; empty = show all.
+  function activeFilters(view, dim, counts) {
+    return view.state.filters[dim].filter(function (f) { return counts[dim][f]; });
+  }
+  // skipDim: ignore that dimension's own filter (for the counts shown on its chips).
+  function passes(view, it, counts, skipDim) {
+    return view.dims.every(function (d) {
+      if (d === skipDim) { return true; }
+      // Strict dims (programmers): the selection applies even if a selected value has no items here.
+      var a = (view.strictDims || []).indexOf(d) >= 0 ? view.state.filters[d] : activeFilters(view, d, counts);
+      return a.length === 0 || a.indexOf(it.vals[d]) >= 0;
+    });
+  }
+  function sortedValues(dim, counts) {
+    return Object.keys(counts[dim]).sort(function (a, b) {
+      return info(dim, a).idx - info(dim, b).idx || a.localeCompare(b);
+    });
+  }
+
+  // ---- Toolbar -------------------------------------------------------------
+  function buildBar(view, bar, counts, total, facet) {
+    var state = view.state;
+    var act = {};
+    view.dims.forEach(function (d) { act[d] = activeFilters(view, d, counts); });
+    var sig = JSON.stringify([counts, total, facet, act, state.groupBy, state.enabled, view.extraSig ? view.extraSig(counts, bar) : null]);
+    if (bar.dataset.sig === sig) { return; }
+    bar.dataset.sig = sig;
+    bar.textContent = '';
+
+    // Line 1: master switch + grouping options (per view)
+    var l1 = document.createElement('div'); l1.className = 'oeg-line';
+    view.line1(l1, bar);
+    bar.appendChild(l1);
+    if (!state.enabled) { return; }
+
+    // Next lines: filter chips per dimension
+    (view.chipDims || view.dims).forEach(function (dim) {
+      var line = document.createElement('div'); line.className = 'oeg-line';
+      var lbl = document.createElement('span'); lbl.className = 'oeg-dim'; lbl.textContent = view.dimLabel[dim] + ':';
+      line.appendChild(lbl);
+
+      function chip(key, text, n, color) {
+        var on = key === '*' ? act[dim].length === 0 : act[dim].indexOf(key) >= 0;
+        var c = document.createElement('button');
+        c.type = 'button';
+        c.className = 'oeg-chip' + (on ? ' oeg-on' : '');
+        c.style.setProperty('--oeg-c', color);
+        c.style.setProperty('--oeg-on-fg', textOn(color));
+        c.title = key === '*' ? 'Sin filtro de ' + view.dimLabel[dim].toLowerCase()
+          : (on ? 'Quitar ' + key + ' de la selección' : 'Añadir ' + key + ' a la selección');
+        c.appendChild(document.createTextNode(text));
+        var s = document.createElement('span'); s.className = 'oeg-n'; s.textContent = '(' + n + ')';
+        c.appendChild(s);
+        c.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (key === '*') {
+            state.filters[dim] = [];
+          } else {
+            var next = activeFilters(view, dim, counts);
+            var i = next.indexOf(key);
+            if (i >= 0) { next.splice(i, 1); } else { next.push(key); }
+            // Every value selected = same as "Todos".
+            state.filters[dim] = next.length === Object.keys(counts[dim]).length ? [] : next;
+          }
+          save(view); schedule(true);
+        });
+        line.appendChild(c);
+      }
+
+      // Numbers: items that pass the other filters (e.g. App counts only the selected programmers' tasks).
+      chip('*', view.allLabel, facet.total[dim], '#6b7280');
+      sortedValues(dim, counts).forEach(function (v) {
+        chip(v, caption(dim, v, ' · '), facet.n[dim][v] || 0, info(dim, v).color);
+      });
+      bar.appendChild(line);
+    });
+    if (view.extraLines) { view.extraLines(bar, counts); }
+    restoreScroll(bar);
+  }
+
+  // ---- Programmer dropdown (task list) -------------------------------------
+  // Open state and search text live in memory only (not persisted).
+  // scroll: position of the list, kept when the panel is rebuilt after ticking a name.
+  // pending: programmers ticked in the open panel, not applied yet. They are applied when the
+  // panel closes (Filtrar, click outside, the dropdown button) and discarded with Escape, so
+  // Octo loads once for several programmers instead of once per tick.
+  var dd = { open: false, search: '', scroll: 0, pending: null };
+
+  function setOpen(open, discard) {
+    if (dd.open === open) { return; }
+    dd.open = open;
+    if (open) {
+      dd.pending = TASKS.state.filters.prog.slice();
+    } else {
+      var pending = dd.pending;
+      dd.pending = null;
+      dd.scroll = 0;
+      if (!discard && pending) { applyProgrammers(pending); }
+    }
+    schedule(true);
+  }
+
+  /** Applies a new programmer selection (from the panel or «Quitar filtro»). */
+  function applyProgrammers(next) {
+    var state = TASKS.state;
+    if (next.join('\n') === state.filters.prog.join('\n')) { return; }
+    // First programmer marked: group by programmer (unless the grouping already uses it).
+    // It can be changed afterwards in «Agrupar por».
+    if (!state.filters.prog.length && next.length && state.groupBy.split(',').indexOf('prog') < 0) {
+      state.groupBy = 'prog';
+    }
+    state.filters.prog = next.slice();
+    userTouched = true;
+    save(TASKS); schedule(true); afterProgChange();
+  }
+
+  // Octo's own programmer dropdown (3rd of Application / Open / Programmer): only read, to
+  // offer the same names. Ours is independent (several programmers at once).
+  var OCTO_PROG_TITLES = ['Programmer', 'Current', 'Unassigned'];
+
+  function octoProgrammerDropdown(taskProgs) {
+    var lists = Array.prototype.filter.call(document.querySelectorAll('ul'), function (ul) {
+      if (ul.closest('.oeg-bar')) { return false; }
+      var hasAll = Array.prototype.some.call(ul.querySelectorAll('button'), function (b) { return norm(b.textContent) === 'All'; });
+      return hasAll && ul.querySelector('li a');
+    });
+    var best = null, bestScore = -1;
+    lists.forEach(function (ul, i) {
+      var links = Array.prototype.filter.call(ul.querySelectorAll('li a'), function (a) { var n = norm(a.textContent); return n && n !== 'All'; });
+      var names = links.map(function (a) { return norm(a.textContent); });
+      var toggle = ul.parentElement ? Array.prototype.filter.call(ul.parentElement.children, function (c) {
+        return c !== ul && (c.tagName === 'BUTTON' || c.tagName === 'A');
+      })[0] : null;
+      var title = toggle ? norm(toggle.textContent) : '';
+      var score = names.filter(function (n) { return taskProgs[n]; }).length +
+        (names.indexOf('Current') >= 0 || title === 'Programmer' ? 100 : 0);
+      // Prefer the list that looks like the programmer one; on a tie, the third dropdown.
+      if (score > bestScore || (score === bestScore && i === 2)) {
+        bestScore = score;
+        best = { ul: ul, links: links, names: names, toggle: toggle, title: title,
+                 allBtn: Array.prototype.filter.call(ul.querySelectorAll('button'), function (b) { return norm(b.textContent) === 'All'; })[0] };
+      }
+    });
+    return best;
+  }
+  function octoProgrammerNames(taskProgs) {
+    var d = octoProgrammerDropdown(taskProgs);
+    return d ? d.names.filter(function (n) { return OCTO_PROG_TITLES.indexOf(n) < 0; }) : [];
+  }
+
+
+  // ---- All pages for the selected programmers (with the patch in Octo's main.js) ----
+  // Octo shows 50 tasks per page and each task it draws makes its own requests to the
+  // server, so drawing every task at once would freeze it. Octo's patched fetchTasks calls
+  // window.__octoTaskFilter(): with programmers selected it gets a filter, loads every page
+  // and keeps (and draws) only their tasks. With none, Octo works as usual.
+  var LOAD_ALL = CFG.tasksLoadAll !== false;
+  window.__octoTaskFilter = function () {
+    var sel = TASKS.state.enabled ? TASKS.state.filters.prog.slice() : [];
+    if (!LOAD_ALL || !sel.length) { return null; }
+    return function (rec) {
+      var p = '';
+      try { p = norm(String(rec && rec.getProgrammer ? rec.getProgrammer() || '' : '')); } catch (e) { return true; }
+      return sel.indexOf(p) >= 0 || (!p && sel.indexOf('(sin programador)') >= 0);
+    };
+  };
+
+  /** Asks Octo to load the task list again (its own search button), a moment after the last change. */
+  var reloadTimer = null, reloadTries = 0;
+  function reloadOctoTasks(force, delay) {
+    if (!LOAD_ALL && !force) { return; }
+    if (reloadTimer) { clearTimeout(reloadTimer); }
+    reloadTries = 0;
+    reloadTimer = setTimeout(function tryReload() {
+      reloadTimer = null;
+      var btns = Array.prototype.filter.call(document.querySelectorAll('search-box button'), function (b) {
+        return b.classList.contains('search-btn');
+      });
+      var btn = btns.filter(function (b) { return b.querySelector('.fa-magnifying-glass'); })[0] || btns[0];
+      if (!btn) { return; }
+      if (btn.disabled) {                      // Octo still loading: try again shortly
+        if (++reloadTries < 20) { reloadTimer = setTimeout(tryReload, 500); }
+        return;
+      }
+      btn.click();
+    }, delay || 700);
+  }
+  function cancelReload() { if (reloadTimer) { clearTimeout(reloadTimer); reloadTimer = null; } }
+
+  /** Octo's programmer dropdown, only if it really is that one (it has "Current" / "Unassigned"). */
+  function octoProgDD() {
+    var d = octoProgrammerDropdown({});
+    return d && (d.names.indexOf('Current') >= 0 || d.names.indexOf('Unassigned') >= 0) ? d : null;
+  }
+  /**
+   * Puts Octo's programmer dropdown on 'All' or on 'Current' (as if the user picked it there;
+   * Octo then reloads the list by itself). Returns true if it clicked something.
+   */
+  function setOctoProgrammer(target) {
+    var d = octoProgDD();
+    if (!d) { return false; }
+    if (target === 'All') {
+      if (d.title === 'Programmer' || !d.allBtn) { return false; }   // "Programmer" = All
+      d.allBtn.click();
+      return true;
+    }
+    if (d.title === target) { return false; }
+    var a = d.links.filter(function (x) { return norm(x.textContent) === target; })[0];
+    if (!a) { return false; }
+    a.click();
+    return true;
+  }
+  /**
+   * After ticking / clearing programmers in our dropdown: with programmers, Octo's own goes to
+   * All (otherwise it would only send one programmer's tasks); with none, back to Current.
+   * If Octo's dropdown changes it reloads by itself; if not, we ask it to reload.
+   */
+  function afterProgChange() {
+    if (setOctoProgrammer(TASKS.state.filters.prog.length ? 'All' : 'Current')) { cancelReload(); }
+    else { reloadOctoTasks(); }
+  }
+  // On start Octo's programmer dropdown goes to Current. Octo is still loading then (its own
+  // saved filters, programmers list, first fetch) and may put its value back, so keep at it
+  // for a while (one click every 2 s at most), until it shows Current or the user touches a
+  // filter (ours or Octo's).
+  // The start-up phase lasts START_MS from the moment Octo's dropdown appears.
+  var START_MS = 30000, startUntil = 0, lastStartClick = 0, userTouched = false, startReloads = 0, lastStartReload = 0;
+  function inStartPhase() {
+    if (userTouched) { return false; }
+    if (!startUntil) { if (!octoProgDD()) { return true; } startUntil = Date.now() + START_MS; }
+    return Date.now() <= startUntil;
+  }
+  function startOctoProgrammer() {
+    if (!inStartPhase()) { return; }
+    var d = octoProgDD();
+    if (!d || d.title === 'Current') { return; }
+    if (Date.now() - lastStartClick < 2000) { return; }
+    lastStartClick = Date.now();
+    if (setOctoProgrammer('Current')) { startClickedAt = Date.now(); }
+    setTimeout(function () { schedule(true); }, 2100);   // check again even if nothing repaints
+    setTimeout(function () { schedule(true); }, 3600);   // ... and for the reload after our click
+  }
+  // We changed Octo's dropdown at start (it had All or a programmer, e.g. ZBORJA): the request Octo
+  // made with that old value may arrive after ours and paint its tasks under "Current". Ask Octo
+  // for the list once more when things have settled.
+  var startClickedAt = 0, afterClickReloaded = false;
+  /**
+   * At start Octo may show "Current" but paint the tasks of its first request, made with All
+   * (its saved filter is restored while that request is running). With Current every task is
+   * of one programmer: tasks of several programmers mean stale data, so reload (at most 3 times).
+   */
+  function checkStartTasks(progs) {
+    // reloadTimer: one already waiting; 6 s: give Octo time to load before judging again.
+    if (!inStartPhase() || startReloads >= 3 || reloadTimer || Date.now() - lastStartReload < 6000) { return; }
+    var d = octoProgDD();
+    if (!d || d.title !== 'Current') { return; }
+    if (startClickedAt && !afterClickReloaded) {
+      if (Date.now() - startClickedAt < 3000) { return; }
+      afterClickReloaded = true;
+      startReloads++;
+      lastStartReload = Date.now();
+      reloadOctoTasks(true, 300);
+      return;
+    }
+    var distinct = Object.keys(progs).filter(function (p) { return p !== '(sin programador)' && p !== 'Unassigned'; });
+    if (distinct.length < 2) { return; }
+    startReloads++;
+    lastStartReload = Date.now();
+    reloadOctoTasks(true, 1500);
+  }
+  // Any click of the user on Octo's filter row or on our bar ends that start-up phase.
+  document.addEventListener('pointerdown', function (ev) {
+    if (userTouched || !ev.isTrusted || !ev.target || !ev.target.closest) { return; }
+    var row = octoFilterRow();
+    if (ev.target.closest('.oeg-bar') || (row && isInside(ev.target, row))) { userTouched = true; }
+  }, true);
+
+  function programmerOptions(counts) {
+    var set = {};
+    octoProgrammerNames(counts.prog || {}).forEach(function (n) { set[n] = true; });
+    Object.keys(counts.prog || {}).forEach(function (n) { set[n] = true; });
+    TASKS.state.filters.prog.forEach(function (n) { set[n] = true; });
+    return Object.keys(set).sort(function (a, b) { return a.localeCompare(b); });
+  }
+
+  function programmerLine(view, counts) {
+    var state = view.state;
+    var selected = state.filters.prog;
+    var line = document.createElement('div'); line.className = 'oeg-line oeg-dd';
+    var lbl = document.createElement('span'); lbl.className = 'oeg-dim'; lbl.textContent = 'Programador:';
+    line.appendChild(lbl);
+
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'oeg-select oeg-dd-btn';
+    btn.textContent = (selected.length === 0 ? 'Todos'
+      : selected.slice(0, 2).join(', ') + (selected.length > 2 ? ' +' + (selected.length - 2) : '')) + ' ▾';
+    btn.title = selected.length ? selected.join(', ') : 'Elegir programadores (máximo ' + MAX_PROGRAMMERS + ')';
+    btn.addEventListener('click', function (ev) { ev.stopPropagation(); setOpen(!dd.open); });
+    line.appendChild(btn);
+
+    if (selected.length) {
+      var clr = document.createElement('button'); clr.type = 'button'; clr.className = 'oeg-chip'; clr.textContent = 'Quitar filtro';
+      clr.style.setProperty('--oeg-c', '#6b7280');
+      clr.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (dd.open) { dd.pending = []; }
+        applyProgrammers([]);
+      });
+      line.appendChild(clr);
+    }
+    if (selected.length && !Object.keys(counts.prog || {}).length) {
+      var none = document.createElement('div'); none.className = 'oeg-note';
+      none.textContent = 'No hay tareas de los programadores marcados (con los filtros de Octo de arriba).';
+      line.appendChild(none);
+    }
+    // Pages still shown (all pages not loaded): the filter only sees the page on screen.
+    if (selected.length && !window.__octoLoadedAll && document.querySelector('pagination')) {
+      var note = document.createElement('div'); note.className = 'oeg-note';
+      note.textContent = 'Octo muestra las tareas por páginas: solo se filtra la página que se ve.';
+      line.appendChild(note);
+    }
+    if (!dd.open) { return line; }
+
+    // Panel (inline, so the sidebar never clips it)
+    var panel = document.createElement('div'); panel.className = 'oeg-dd-panel';
+    panel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    var search = document.createElement('input'); search.type = 'text'; search.className = 'oeg-dd-search';
+    search.placeholder = 'Buscar programador...'; search.value = dd.search;
+    panel.appendChild(search);
+    var listEl = document.createElement('div'); listEl.className = 'oeg-dd-list';
+    var pending = dd.pending || selected;          // ticks in the panel: applied when it closes
+    var full = pending.length >= MAX_PROGRAMMERS;
+    programmerOptions(counts).forEach(function (name) {
+      var on = pending.indexOf(name) >= 0;
+      var row = document.createElement('label'); row.className = 'oeg-dd-item' + (!on && full ? ' oeg-dis' : '');
+      row.dataset.name = name.toLowerCase();
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on; cb.disabled = !on && full;
+      cb.addEventListener('change', function () {
+        var next = (dd.pending || selected).slice();
+        var i = next.indexOf(name);
+        if (i >= 0) { next.splice(i, 1); } else if (next.length < MAX_PROGRAMMERS) { next.push(name); }
+        dd.pending = next;
+        schedule(true);                            // only redraws the panel; nothing is loaded yet
+      });
+      row.appendChild(cb);
+      row.appendChild(document.createTextNode(name));
+      var n = document.createElement('span'); n.className = 'oeg-n'; n.textContent = counts.prog && counts.prog[name] ? '(' + counts.prog[name] + ')' : '';
+      row.appendChild(n);
+      if (!on && full) { row.title = 'Máximo ' + MAX_PROGRAMMERS + ' programadores'; }
+      listEl.appendChild(row);
+    });
+    panel.appendChild(listEl);
+    var foot = document.createElement('div'); foot.className = 'oeg-dd-foot';
+    var cnt = document.createElement('span'); cnt.textContent = pending.length + ' de ' + MAX_PROGRAMMERS + ' seleccionados';
+    foot.appendChild(cnt);
+    var go = document.createElement('button'); go.type = 'button'; go.className = 'oeg-chip oeg-on oeg-dd-go';
+    go.textContent = 'Filtrar';
+    go.title = 'Aplicar la selección (también al pulsar fuera; Escape la descarta)';
+    go.style.setProperty('--oeg-c', '#3b82f6'); go.style.setProperty('--oeg-on-fg', '#ffffff');
+    go.addEventListener('click', function (ev) { ev.stopPropagation(); setOpen(false); });
+    foot.appendChild(go);
+    panel.appendChild(foot);
+
+    function applySearch() {
+      var q = dd.search.trim().toLowerCase();
+      Array.prototype.forEach.call(listEl.children, function (row) {
+        row.classList.toggle('oeg-hidden', !!q && row.dataset.name.indexOf(q) < 0);
+      });
+    }
+    search.addEventListener('input', function () { dd.search = search.value; applySearch(); });
+    search.addEventListener('keydown', function (ev) {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') { setOpen(false, true); }
+    });
+    applySearch();
+    listEl.addEventListener('scroll', function () { dd.scroll = listEl.scrollTop; });
+    line.appendChild(panel);
+    return line;
+  }
+
+  /** After a rebuild, put the programmer list back where it was. */
+  function restoreScroll(bar) {
+    var listEl = bar.querySelector('.oeg-dd-list');
+    if (!listEl || !dd.scroll) { return; }
+    listEl.scrollTop = dd.scroll;
+    // First build: the bar may not be laid out yet.
+    if (listEl.scrollTop !== dd.scroll && window.requestAnimationFrame) {
+      requestAnimationFrame(function () { listEl.scrollTop = dd.scroll; });
+    }
+  }
+
+  // Close the programmer panel: click anywhere outside it (pointerdown, so Octo
+  // elements that swallow "click" still count), click outside this webview (the
+  // window loses focus) or Escape.
+  function outside(ev) {
+    return !(ev.target && ev.target.closest && ev.target.closest('.oeg-dd'));
+  }
+  document.addEventListener('pointerdown', function (ev) { if (dd.open && outside(ev)) { setOpen(false); } }, true);
+  document.addEventListener('click', function (ev) { if (dd.open && outside(ev)) { setOpen(false); } }, true);
+  window.addEventListener('blur', function () { if (dd.open) { setOpen(false); } });
+  document.addEventListener('keydown', function (ev) { if (dd.open && ev.key === 'Escape') { setOpen(false, true); } }, true);
+
+  function makeBar() {
+    var bar = document.createElement('div');
+    bar.className = 'oeg-bar';
+    return bar;
+  }
+
+  // ---- Generic layout of one list -----------------------------------------
+  // container: parent element of the items
+  // items:     [{ el, vals: { env, type } }] (el = direct child of container)
+  // kind:      'row' | 'card'
+  // outerBar:  toolbar element already placed outside the container, or null
+  function layout(view, container, items, kind, colspan, outerBar) {
+    var state = view.state;
+    // Our previous group headers, by group path: reused below (so a button under the mouse is
+    // not replaced while it is being clicked); the ones left over are removed at the end.
+    var oldHeaders = {};
+    Array.prototype.forEach.call(container.querySelectorAll(':scope > .oeg-group'), function (g) {
+      var k = g.dataset.oegPath;
+      if (k && !oldHeaders[k]) { oldHeaders[k] = g; } else { g.remove(); }
+    });
+
+    var counts = {};
+    view.dims.forEach(function (d) { counts[d] = {}; });
+    items.forEach(function (it) {
+      view.dims.forEach(function (d) { counts[d][it.vals[d]] = (counts[d][it.vals[d]] || 0) + 1; });
+      if (it.el.dataset.oegPos === undefined) { it.el.dataset.oegPos = String(++posSeq); }
+      it.pos = +it.el.dataset.oegPos;
+    });
+
+    var bar = outerBar;
+    if (!bar) {
+      bar = container.querySelector(':scope > .oeg-bar');
+      if (!bar) { bar = makeBar(); }
+    }
+    var facet = { total: {}, n: {} };
+    view.dims.forEach(function (d) {
+      facet.total[d] = 0; facet.n[d] = {};
+      items.forEach(function (it) {
+        if (state.enabled && !passes(view, it, counts, d)) { return; }
+        facet.total[d]++;
+        facet.n[d][it.vals[d]] = (facet.n[d][it.vals[d]] || 0) + 1;
+      });
+    });
+    buildBar(view, bar, counts, items.length, facet);
+
+    // Anchor = node right after the last item (in current DOM order).
+    var last = items.reduce(function (a, it) {
+      return !a || (a.compareDocumentPosition(it.el) & Node.DOCUMENT_POSITION_FOLLOWING) ? it.el : a;
+    }, null);
+    var anchor = last.nextSibling;
+    var seq = [];
+    if (!outerBar) { seq.push(bar); }
+
+    var dims = state.enabled ? view.groupDims() : [];
+    // Solutions: indent the whole list item (Octo's wrapper, with its dotted separator and the
+    // multi-select checkbox), not only the card, so it sits under its group headers.
+    if (kind === 'card') {
+      items.forEach(function (it) { it.el.classList.toggle('oeg-nested', dims.length > 0); });
+    }
+    var byDims = function (ds) {
+      return function (a, b) {
+        for (var k = 0; k < ds.length; k++) {
+          var d = ds[k], va = a.vals[d], vb = b.vals[d];
+          var c = info(d, va).idx - info(d, vb).idx || (va < vb ? -1 : va > vb ? 1 : 0);
+          if (c) { return c; }
+        }
+        return a.pos - b.pos;
+      };
+    };
+
+    if (dims.length === 0) {
+      // No headers: sorted by the view's sort dims (or original Octo order).
+      // With the master switch off: original order and nothing hidden.
+      items.sort(byDims(state.enabled ? view.sortDims() : []));
+      items.forEach(function (it) {
+        seq.push(it.el);
+        var outF = state.enabled && !passes(view, it, counts);
+        it.el.classList.toggle('oeg-hidden', outF);
+        it.el.classList.toggle('oeg-filtered', outF);
+        it.el.classList.remove('oeg-loc-up');           // no groups: each source shows its Location
+      });
+    } else {
+      items.sort(byDims(dims));
+      // Visible items per group path (after filters).
+      var pathOf = function (it, level) {
+        var p = [];
+        for (var k = 0; k <= level; k++) { p.push(dims[k] + '=' + it.vals[dims[k]]); }
+        return p.join('/');
+      };
+      var visibleCount = {}, members = {}, locs = {};
+      items.forEach(function (it) {
+        if (!passes(view, it, counts)) { return; }
+        for (var k = 0; k < dims.length; k++) {
+          var p = pathOf(it, k);
+          visibleCount[p] = (visibleCount[p] || 0) + 1;
+          (members[p] = members[p] || []).push(it.el);
+          (locs[p] = locs[p] || {})[it.vals.loc || ''] = 1;
+        }
+      });
+      // Solutions cards: the last group level shows the Location when all its sources share it,
+      // and then the cards do not repeat it. Mixed libraries: each card keeps its own.
+      var lastK = dims.length - 1;
+      var sharedLoc = function (p) {
+        var ks = Object.keys(locs[p] || {});
+        return view === SOL && kind === 'card' && ks.length === 1 && ks[0] ? ks[0] : '';
+      };
+      // Checkout / Promote buttons only on Solutions cards inside Octo's solutions list.
+      var withActions = GROUP_TRANSFER && view === SOL && kind === 'card' &&
+                        !!(container.closest && container.closest('[id^="solutionsContainer"]'));
+      var prev = [];
+      items.forEach(function (it) {
+        var changed = false, folded = false;
+        for (var k = 0; k < dims.length; k++) {
+          var p = pathOf(it, k);
+          if (changed || prev[k] !== p) {
+            changed = true;
+            prev[k] = p;
+            var n = visibleCount[p] || 0;
+            seq.push(groupHeader(view, kind, k, dims[k], it.vals[dims[k]], p, n, colspan, folded || n === 0,
+                                 withActions ? members[p] : null, oldHeaders, k === lastK ? sharedLoc(p) : ''));
+          }
+          if (state.collapsed[p]) { folded = true; }
+        }
+        prev.length = dims.length;
+        seq.push(it.el);
+        var outG = !passes(view, it, counts);
+        it.el.classList.toggle('oeg-hidden', outG || folded);
+        it.el.classList.toggle('oeg-filtered', outG);   // folded (collapsed) still counts as «in the filter»
+        it.el.classList.toggle('oeg-loc-up', !outG && !!sharedLoc(pathOf(it, lastK)));
+      });
+    }
+    // Only move nodes that are out of place (keeps Angular and focus happy).
+    var ref = anchor;
+    for (var i = seq.length - 1; i >= 0; i--) {
+      if (seq[i].nextSibling !== ref || seq[i].parentNode !== container) { container.insertBefore(seq[i], ref); }
+      ref = seq[i];
+    }
+    Object.keys(oldHeaders).forEach(function (k) { oldHeaders[k].remove(); });
+  }
+
+  /** Group header for path: the existing one (from old, updated in place) or a new one. */
+  function groupHeader(view, kind, level, dim, value, path, n, colspan, hidden, members, old, loc) {
+    var state = view.state;
+    var g = old && old[path], cell;
+    if (g && (g.tagName === 'TR') === (kind === 'row')) {
+      delete old[path];
+      cell = kind === 'row' ? g.children[0] : g;
+    } else {
+      if (kind === 'row') {
+        g = document.createElement('tr');
+        cell = document.createElement('td');
+        cell.colSpan = colspan;
+        g.appendChild(cell);
+      } else {
+        g = cell = document.createElement('div');
+      }
+      g.dataset.oegPath = path;
+      var caret = document.createElement('span');
+      caret.className = 'oeg-caret';
+      caret.textContent = '▾';
+      cell.appendChild(caret);
+      var title = document.createElement('span');
+      title.className = 'oeg-gtitle';
+      cell.appendChild(title);
+      g.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (state.collapsed[path]) { delete state.collapsed[path]; } else { state.collapsed[path] = true; }
+        save(view); schedule(true);
+      });
+    }
+    var cls = 'oeg-group oeg-l' + level + (state.collapsed[path] ? ' oeg-collapsed' : '') + (hidden ? ' oeg-hidden' : '');
+    if (g.className !== cls) { g.className = cls; }
+    var gc = info(dim, value).color;
+    g.style.setProperty('--oeg-c', gc);
+    g.style.setProperty('--oeg-on-fg', textOn(gc));   // text of a button filled with gc (hover / confirm)
+    var t = cell.querySelector('.oeg-gtitle'), text = caption(dim, value, '  —  ') + '  (' + n + ')';
+    if (t.textContent !== text) { t.textContent = text; }
+    var gl = cell.querySelector(':scope > .oeg-gloc');
+    if (loc) {
+      if (!gl) { gl = document.createElement('span'); gl.className = 'oeg-gloc'; gl.title = 'Location'; t.parentNode.insertBefore(gl, t.nextSibling); }
+      var lt = '(Location: ' + loc + ')';
+      if (gl.textContent !== lt) { gl.textContent = lt; }
+    } else if (gl) { gl.remove(); }
+    // Group buttons read the group's solutions when clicked (they change with the filters).
+    g._oegMembers = members || [];
+    var act = cell.querySelector(':scope > .oeg-gact');
+    if (members && members.length) { if (!act) { cell.appendChild(groupActions(g)); } }
+    else if (act) { act.remove(); }
+    return g;
+  }
+
+  // ---- Checkout / Promote / Build Queue of a group (Solutions) --------------
+  // Uses Octo's own multi-select: turns on its switch, ticks the group's solutions (only the
+  // ones already ticked in the group, if any; otherwise all of them) and picks the option in
+  // Octo's «Actions» (…) menu. Checkout / Promote open ONE Transfer wizard for all of them.
+  // Every button first asks for a second click (ask: text shown, N = number of solutions).
+  var GROUP_ACTIONS = [
+    { label: 'Checkout', icon: 'fa-solid fa-download', menu: ['Transfer', 'Checkout'], ask: '¿Checkout de N? Pulsa otra vez' },
+    { label: 'Promote', icon: 'fa-solid fa-rocket', menu: ['Transfer', 'Promote'], ask: '¿Promote de N? Pulsa otra vez' },
+    { label: 'Move', icon: 'fa-solid fa-right-left', menu: ['Transfer', 'Move'], ask: '¿Move de N? Pulsa otra vez' },
+    { label: 'Add to Build Queue', icon: 'fa-solid fa-list-check', menu: ['Add to Build Queue'], ask: '¿Añadir N? Pulsa otra vez' }
+  ];
+  var bulkBusy = false, bulkSince = 0;
+
+  function groupActions(g) {
+    var box = document.createElement('span');
+    box.className = 'oeg-gact';
+    GROUP_ACTIONS.forEach(function (a) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'oeg-gbtn';
+      b.title = a.menu.join(' → ') + ' de los fuentes marcados de este grupo, o de todos si no hay ninguno marcado' +
+                ' (pide confirmar con un segundo clic)';
+      var ic = document.createElement('i');
+      ic.className = a.icon;
+      var txt = document.createElement('span');
+      txt.textContent = a.label;
+      b.appendChild(ic);
+      b.appendChild(txt);
+      var disarm = null;
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();                      // do not fold the group
+        if (!disarm) {
+          var els = targetsOf(g._oegMembers || []);
+          txt.textContent = a.ask.replace('N', els.length);
+          b.classList.add('oeg-armed');
+          disarm = setTimeout(reset, 4000);
+          return;
+        }
+        reset();
+        groupAction(g._oegMembers || [], a);
+      });
+      function reset() {
+        if (disarm) { clearTimeout(disarm); disarm = null; }
+        txt.textContent = a.label;
+        b.classList.remove('oeg-armed');
+      }
+      box.appendChild(b);
+    });
+    return box;
+  }
+
+  function solRoot(el) { return el && el.closest('[id^="solutionsContainer"]'); }
+  function multiSwitch(root) {
+    return root && (root.querySelector('#switchCheckReverse') ||
+                    root.querySelector('.form-switch input[type="checkbox"]'));
+  }
+  /**
+   * Ticks do not count while Octo's multi-select is off (or was switched off since): Octo keeps
+   * them hidden, but for the user they are gone.
+   */
+  function ticksCleared(root) {
+    var sw = multiSwitch(root);
+    return !sw || !sw.checked || root.dataset.oegClear === '1';
+  }
+
+  /** The group's solutions to act on: the ticked ones, or all if none is ticked. */
+  function targetsOf(members) {
+    var els = members.filter(function (el) { return isInside(el, document.body); });
+    if (!els.length || ticksCleared(solRoot(els[0]))) { return els; }
+    var picked = els.filter(function (el) { var cb = solCheckbox(el); return cb && cb.checked; });
+    return picked.length ? picked : els;
+  }
+
+  // Switching Octo's multi-select off forgets the ticks: Octo itself would keep them hidden and
+  // show them again (and act on them) when it is switched back on.
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest || t.checked || t !== multiSwitch(solRoot(t))) { return; }
+    solRoot(t).dataset.oegClear = '1';
+  }, true);
+  // Octo's «Select All» ticks every solution, also the ones our filters hide. Right after Octo
+  // ticks them, untick those left out by the filters (a collapsed group still counts as shown).
+  function isSelectAll(t) {
+    if (!t || t.type !== 'checkbox' || !t.closest || /^solutionCheckbox/.test(t.id || '')) { return false; }
+    var lab = t.closest('label') || (t.id && document.querySelector('label[for="' + t.id + '"]')) || t.parentElement;
+    return !!lab && norm(lab.textContent) === 'Select All';
+  }
+  function untickFiltered(root) {
+    if (!root || bulkBusy) { return 0; }
+    var n = 0;
+    Array.prototype.forEach.call(root.querySelectorAll('.oeg-filtered input[id^="solutionCheckbox"]'), function (cb) {
+      if (cb.checked) { cb.click(); n++; }
+    });
+    return n;
+  }
+  // After that, Select All stays unticked (not every solution is ticked), so a second click would
+  // tick again instead of clearing. If everything the filters show is already ticked, the click
+  // means «untick»: cancel Octo's tick and clear every solution instead.
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!isSelectAll(t) || bulkBusy) { return; }   // t.checked: state after this click
+    var root = solRoot(t) || document;
+    if (!root.querySelector('.oeg-filtered')) { return; }   // nothing hidden: Octo as always
+    var cbs = Array.prototype.slice.call(root.querySelectorAll('input[id^="solutionCheckbox"]'));
+    var shown = cbs.filter(function (cb) { return !cb.closest('.oeg-filtered'); });
+    var allShown = shown.length > 0 && shown.every(function (cb) { return cb.checked; });
+    if (t.checked && !allShown) { return; }        // ticking: Octo ticks all, the change handler trims
+    // Unticking (or ticking with all shown already ticked): clear every solution ourselves.
+    ev.preventDefault();                           // Octo gets no change
+    ev.stopPropagation();
+    cbs.forEach(function (cb) { if (cb.checked) { cb.click(); } });
+    setTimeout(function () { t.checked = false; }, 0);
+  }, true);
+  /**
+   * With filters hiding solutions, Octo's box would read «not all ticked». Show it ticked when every
+   * solution the filters show is ticked (only the box's look: no event, Octo is not told).
+   */
+  function syncSelectAll(root) {
+    if (!root || !root.querySelector('.oeg-filtered')) { return; }
+    var box = Array.prototype.filter.call(root.querySelectorAll('input[type="checkbox"]'), isSelectAll)[0];
+    if (!box) { return; }
+    var shown = Array.prototype.filter.call(root.querySelectorAll('input[id^="solutionCheckbox"]'),
+      function (cb) { return !cb.closest('.oeg-filtered'); });
+    var all = shown.length > 0 && shown.every(function (cb) { return cb.checked; });
+    if (box.checked !== all) { box.checked = all; }
+  }
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t && /^solutionCheckbox/.test(t.id || '')) {
+      var r = solRoot(t) || document;
+      setTimeout(function () { if (!bulkBusy) { syncSelectAll(r); } }, 50);
+      return;
+    }
+    if (!isSelectAll(t) || !t.checked) { return; }
+    var root = solRoot(t) || document;
+    // Octo may tick them in its own handler or a moment later: check a few times.
+    [0, 150, 500, 1200].forEach(function (ms) {
+      setTimeout(function () { untickFiltered(root); syncSelectAll(root); }, ms);
+    });
+  }, false);
+
+  /** After the user switches multi-select on again, untick what was left from before. */
+  function clearOldTicks() {
+    Array.prototype.forEach.call(document.querySelectorAll('[id^="solutionsContainer"]'), function (root) {
+      if (root.dataset.oegClear !== '1' || bulkBusy) { return; }
+      var sw = multiSwitch(root);
+      if (!sw || !sw.checked) { return; }
+      var cbs = root.querySelectorAll('input[id^="solutionCheckbox"]');
+      if (!cbs.length) { return; }                 // checkboxes not painted yet
+      delete root.dataset.oegClear;
+      Array.prototype.forEach.call(cbs, function (cb) { if (cb.checked) { cb.click(); } });
+    });
+  }
+
+  function notify(msg) {
+    var t = document.createElement('div');
+    t.className = 'oeg-toast';
+    t.textContent = 'Octo-Filters: ' + msg;
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 6000);
+  }
+
+  /** Calls fn every 100 ms until it returns something truthy (→ done) or ms pass (→ fail). */
+  function waitFor(fn, ms, done, fail) {
+    var t0 = Date.now();
+    (function tick() {
+      var r = null;
+      try { r = fn(); } catch (e) { r = null; }
+      if (r) { done(r); return; }
+      if (Date.now() - t0 > ms) { fail(); return; }
+      setTimeout(tick, 100);
+    })();
+  }
+
+  function solCheckbox(el) { return el.querySelector('input[id^="solutionCheckbox"]'); }
+
+  /** Enabled item of an open Octo context menu (Angular Material) with that exact text. */
+  function menuItem(label) {
+    var bs = document.querySelectorAll('.octo-context-menu-panel button, .mat-mdc-menu-panel button, [mat-menu-item]');
+    for (var i = 0; i < bs.length; i++) {
+      if (norm(bs[i].textContent) === label && !bs[i].disabled) { return bs[i]; }
+    }
+    return null;
+  }
+
+  /** exact: act on exactly these solutions, whatever is ticked (the icon of one solution). */
+  function groupAction(members, a, exact) {
+    // A previous run still going on; after 12 s it is considered dead (never stuck for good).
+    if (bulkBusy && Date.now() - bulkSince < 12000) { return; }
+    var all = members.filter(function (el) { return isInside(el, document.body); });
+    if (!all.length) { return; }
+    var root = solRoot(all[0]);
+    var sw = multiSwitch(root);
+    if (!sw) { notify('no encuentro la selección múltiple de Octo en esta lista.'); return; }
+    // Multi-select off (or switched off since): old hidden ticks do not count, whole group.
+    var fresh = ticksCleared(root);
+    var wasOff = !sw.checked;                      // we switch it on: switch it off again at the end
+    delete root.dataset.oegClear;
+    bulkBusy = true;
+    bulkSince = Date.now();
+    document.body.classList.add('oeg-menu-silent');
+    var finish = function (msg) {
+      bulkBusy = false;
+      if (wasOff) {
+        // After Octo has taken the selection (wizard opened / added to the queue). Switching it off
+        // also marks the ticks as old (change listener), so they never count again.
+        setTimeout(function () {
+          var s = multiSwitch(root);
+          if (s && s.checked && !bulkBusy) { s.click(); }
+        }, msg ? 0 : 1500);
+      }
+      if (msg) {
+        notify(msg);
+        var backdrop = document.querySelector('.cdk-overlay-backdrop');   // close a half-open menu
+        if (backdrop) { backdrop.click(); }
+      }
+      // Let the menu finish closing before it can be seen again.
+      setTimeout(function () { if (!bulkBusy) { document.body.classList.remove('oeg-menu-silent'); } }, 600);
+    };
+    try {
+      if (!sw.checked) { sw.click(); }             // Octo's «Enable multi-select mode»
+    } catch (e) { finish('error al activar la selección múltiple: ' + e.message); return; }
+    waitFor(function () {
+      return all.every(solCheckbox) && root.querySelector('.task-solutions-context-menu-trigger');
+    }, 5000, function (trigger) {
+      try {
+        // Tick exactly the targets (the group's ticked ones, or the whole group) and untick the rest.
+        var wanted = (exact || fresh ? all : targetsOf(all)).map(solCheckbox);
+        Array.prototype.forEach.call(root.querySelectorAll('input[id^="solutionCheckbox"]'), function (cb) {
+          var want = wanted.indexOf(cb) >= 0;
+          if (cb.checked !== want) { cb.click(); }
+        });
+        openMenuPath(trigger, a.menu, function () { finish(); }, finish);
+      } catch (e) { finish('error: ' + e.message); }
+    }, function () { finish('Octo no mostró las casillas de selección múltiple.'); });
+  }
+
+  /**
+   * Opens Octo's «Actions» menu and clicks path (e.g. Transfer → Promote). Menus open with an
+   * animation and sometimes miss a click, so every step is retried until 6 s have passed.
+   */
+  function openMenuPath(trigger, path, done, fail) {
+    var t0 = Date.now(), lastTry = 0, leaf = path[path.length - 1];
+    (function tick() {
+      try {
+        var item = menuItem(leaf);
+        if (item) { item.click(); done(); return; }
+        if (Date.now() - t0 > 6000) { fail('no se pudo abrir «' + path.join(' → ') + '» en el menú de Octo. Vuelve a intentarlo.'); return; }
+        if (Date.now() - lastTry > 1000) {
+          lastTry = Date.now();
+          var parent = path.length > 1 ? menuItem(path[0]) : null;
+          if (parent) {                              // submenu: hover + click on its trigger
+            parent.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+            parent.click();
+          } else if (!menuOpen()) {
+            trigger.click();                         // «Actions» (…) menu
+          }
+        }
+      } catch (e) { fail('error: ' + e.message); return; }
+      setTimeout(tick, 100);
+    })();
+  }
+  function menuOpen() {
+    return !!document.querySelector('.octo-context-menu-panel, .mat-mdc-menu-panel');
+  }
+
+  var posSeq = 0;
+
+  function paint(el, valEl, env) {
+    if (!COLORIZE) { return; }
+    var color = envInfo(env).color;
+    el.style.setProperty('--oeg-c', color);
+    valEl.classList.add('oeg-envval');
+    valEl.style.setProperty('--oeg-c', color);
+  }
+
+  // ---- A) Solution cards ----------------------------------------------------
+  function labelValue(scope, labels) {
+    var strongs = scope.querySelectorAll('strong');
+    for (var i = 0; i < strongs.length; i++) {
+      if (labels.indexOf(norm(strongs[i].textContent).toLowerCase()) >= 0 && strongs[i].nextElementSibling) {
+        return strongs[i].nextElementSibling;
+      }
+    }
+    return null;
+  }
+
+  /** Highest ancestor of el (below card) that does not contain avoid. */
+  function topWithout(card, el, avoid) {
+    var x = el;
+    while (x.parentElement && x.parentElement !== card && !x.parentElement.contains(avoid)) { x = x.parentElement; }
+    return x;
+  }
+  /**
+   * One line per solution: hides the whole line holding «Location / Environment / Status / Type»
+   * and shows the library (Location value) right after the source name. Found through the labels,
+   * not through Octo's layout classes.
+   */
+  function compactCard(card, on) {
+    var a = card.querySelector('a');
+    var envVal = labelValue(card, CARD_ENV_LABELS);
+    var envLbl = envVal && envVal.previousElementSibling;
+    var loc = card.querySelector(':scope .oeg-loc');
+    var details = a && envLbl ? topWithout(card, envLbl, a) : null;
+    if (!on || !details || details.contains(a)) {
+      if (loc) { loc.remove(); }
+      if (a && a.dataset.oegInline) { a.style.removeProperty('display'); a.style.removeProperty('width'); delete a.dataset.oegInline; }
+      Array.prototype.forEach.call(card.querySelectorAll('.oeg-details-off'), function (e) { e.classList.remove('oeg-details-off'); });
+      return;
+    }
+    if (!details.classList.contains('oeg-details-off')) { details.classList.add('oeg-details-off'); }
+    var locVal = labelValue(card, ['location:']);
+    var lib = locVal ? norm(locVal.textContent) : '';
+    if (!lib) { if (loc) { loc.remove(); } return; }
+    var text = '(Location: ' + lib + ')';
+    if (!loc) { loc = document.createElement('span'); loc.className = 'oeg-loc'; loc.title = 'Location'; }
+    if (loc.textContent !== text) { loc.textContent = text; }
+    if (a.nextSibling !== loc) { a.parentNode.insertBefore(loc, a.nextSibling); }
+    // Same colour as the source name (Octo sets it on the link, and it changes with the theme).
+    var nameEl = a.querySelector('span') || a;
+    var cs = window.getComputedStyle ? getComputedStyle(nameEl) : null;
+    var col = (cs && cs.color) || a.style.color || '';
+    if (col && loc.style.color !== col) { loc.style.color = col; }
+    if (cs && cs.fontSize && loc.style.fontSize !== cs.fontSize) { loc.style.fontSize = cs.fontSize; }
+    // The name link may be a full-width block (Bootstrap .row): make it inline so the library fits beside it.
+    if (!a.dataset.oegInline) {
+      a.dataset.oegInline = '1';
+      a.style.setProperty('display', 'inline-flex', 'important');
+      a.style.setProperty('width', 'auto', 'important');
+    }
+  }
+
+  /**
+   * «Add to Build Queue» of this one solution (development environment only): an icon at the end of
+   * Octo's own icons on the name line, same colour and size. First click asks, second within 4 s adds it,
+   * through the same path as the group button (multi-select with only this solution ticked).
+   */
+  var BQ_ONE = { label: 'Add to Build Queue', menu: ['Add to Build Queue'] };
+  // Only sources in these environments get the icon (development: where you compile).
+  var BQ_ENVS = (CFG.bqEnvs && CFG.bqEnvs.length ? CFG.bqEnvs : ['PRG']).map(function (e) { return String(e).trim().toUpperCase(); });
+  function bqIcon(card, on) {
+    var btn = card.querySelector('.oeg-bq1');
+    var envVal = labelValue(card, CARD_ENV_LABELS);
+    var env = envVal ? norm(envVal.textContent).toUpperCase() : '';
+    if (!on || BQ_ENVS.indexOf(env) < 0) { if (btn) { btn.remove(); } return; }
+    // Octo's icons on the source line (eye, tree, compare, rocket...; often buttons, maybe Font Awesome
+    // SVGs): the one furthest right on screen. Menu triggers («...») and hidden ones do not count.
+    var last = null, lastRight = -Infinity, n = 0;
+    Array.prototype.forEach.call(card.querySelectorAll('i, svg'), function (ic) {
+      n++;
+      if (btn && btn.contains(ic)) { return; }
+      var p = ic.parentElement;
+      if (p && String(p.tagName).toLowerCase() === 'svg') { return; }            // nested svg
+      // Not: hidden details, Octo's «...» actions menu (shown on hover, at the far right).
+      if (ic.closest('.oeg-details-off') || ic.closest('[class*="task-components-menu-fade"]') ||
+          ic.closest('.dropdown-toggle') || /ellipsis/.test(String(ic.getAttribute && ic.getAttribute('class')))) { return; }
+      var right = n;                                  // not laid out (tests): document order
+      if (ic.getBoundingClientRect) {
+        var r = ic.getBoundingClientRect();
+        if (!r.width || !r.height) { return; }      // hidden
+        right = r.right;
+      }
+      if (right >= lastRight) { lastRight = right; last = ic; }
+    });
+    // Its holder: the button / span around the icon (only the icon inside), or the icon itself.
+    var holder = last;
+    while (holder && holder.parentElement && holder.parentElement !== card &&
+           (holder.parentElement.tagName === 'SPAN' || holder.parentElement.tagName === 'BUTTON') &&
+           holder.parentElement.querySelectorAll('i, svg').length === 1) { holder = holder.parentElement; }
+    if (holder === last) { holder = null; }
+    // Ours is a copy of the rocket's holder (same classes, style and Angular attributes: same look),
+    // with our own icon; rebuilt if that holder changes kind.
+    var want = holder ? holder.tagName : 'SPAN';
+    if (btn && btn.tagName !== want) { btn.remove(); btn = null; }
+    if (!btn) {
+      btn = holder ? holder.cloneNode(false) : document.createElement('span');
+      if (btn.removeAttribute) { btn.removeAttribute('id'); btn.removeAttribute('disabled'); }
+      btn.classList.add('oeg-bq1');
+      if (btn.tagName === 'BUTTON') { btn.type = 'button'; }
+      btn.title = 'Add to Build Queue de este fuente';
+      var ic = document.createElement('i');
+      ic.className = 'fa-solid fa-list-check';
+      btn.appendChild(ic);
+      // Octo reacts to clicks on the card (selects / opens the source): keep them to ourselves.
+      ['pointerdown', 'mousedown', 'mouseup', 'dblclick'].forEach(function (t) {
+        btn.addEventListener(t, function (ev) { ev.stopPropagation(); });
+      });
+      var self = btn;
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        ev.preventDefault();
+        // Straight away, no confirmation; a short flash in the environment colour as feedback.
+        self.classList.add('oeg-armed');
+        setTimeout(function () { self.classList.remove('oeg-armed'); }, 800);
+        groupAction([itemOf(card)], BQ_ONE, true);
+      });
+    }
+    var c = envInfo(env).color;                       // hover / click colour: the environment's
+    btn.style.setProperty('--oeg-c', c);
+    btn.style.setProperty('--oeg-on-fg', textOn(c));
+    // Same icon colour and size as the rocket.
+    var mine = btn.querySelector('i, svg');
+    var cs = last && window.getComputedStyle ? getComputedStyle(last) : null;
+    if (mine && cs) {
+      if (cs.color && mine.style.color !== cs.color) { mine.style.color = cs.color; }
+      if (cs.fontSize && mine.style.fontSize !== cs.fontSize) { mine.style.fontSize = cs.fontSize; }
+    }
+    // Place: right after the rocket's holder; with no Octo icons, after the library.
+    var after = holder || last || card.querySelector('.oeg-loc') || card.querySelector('a');
+    if (!after || !after.parentNode) { return; }
+    if (after.nextSibling !== btn) { after.parentNode.insertBefore(btn, after.nextSibling); }
+  }
+  /** The element Octo-Filters moves for a card: its highest ancestor holding only this card. */
+  function itemOf(card) {
+    var item = card;
+    while (item.parentElement && item.parentElement !== document.body &&
+           item.parentElement.querySelectorAll(CARD_SELECTOR).length === 1) { item = item.parentElement; }
+    return item;
+  }
+
+  function processCards() {
+    var lists = new Map();
+    Array.prototype.forEach.call(document.querySelectorAll(CARD_SELECTOR), function (card) {
+      var val = labelValue(card, CARD_ENV_LABELS);
+      if (!val) { return; }
+      var env = norm(val.textContent).toUpperCase();
+      if (!env) { return; }
+      var typeEl = labelValue(card, CARD_TYPE_LABELS);
+      var type = classifyType(typeEl ? typeEl.textContent : '');
+      if (COLORIZE) { card.classList.add('oeg-card'); }
+      compactCard(card, COMPACT_CARDS && SOL.state.enabled);   // switch off: Octo's own view
+      bqIcon(card, GROUP_TRANSFER && SOL.state.enabled && !!card.closest('[id^="solutionsContainer"]'));
+      paint(card, val, env);
+
+      var locEl = labelValue(card, ['location:']);
+      var vals = { env: env, type: type, otype: exactType(typeEl ? typeEl.textContent : ''), loc: locEl ? norm(locEl.textContent) : '' };
+      var lone = loneSolutionItem(card);
+      if (lone) {
+        var c = lone.parentElement;
+        if (!lists.has(c)) { lists.set(c, []); }
+        lists.get(c).push({ el: lone, vals: vals });
+      } else {
+        addToList(lists, card, CARD_SELECTOR, vals);
+      }
+    });
+    lists.forEach(function (items, container) {
+      if (!items.length) { return; }                // also with one source: groups show its environment and type
+      layout(SOL, container, items, 'card', 0, null);
+    });
+  }
+
+  /**
+   * The only solution of a task: climbing «while no other card» would go up to the whole page.
+   * Octo's list repeats <div><div><div>[checkbox]<tdoms-task-solution>…: the item is the outer div.
+   */
+  function loneSolutionItem(card) {
+    var root = card.closest('[id^="solutionsContainer"]');
+    if (!root || root.querySelectorAll(CARD_SELECTOR).length !== 1) { return null; }
+    var host = card.closest('tdoms-task-solution');
+    var item = host && host.parentElement && host.parentElement.parentElement && host.parentElement.parentElement.parentElement;
+    if (!item || item === root || !root.contains(item) || !item.parentElement || item.parentElement === root) { return null; }
+    return item;
+  }
+
+  /** Adds el's list item (highest ancestor containing no other match) to lists[container]. */
+  function addToList(lists, el, selector, vals, single) {
+    var item = el;
+    if (single) {
+      // Only one match on the page: climbing would take the whole list as the item.
+      // Octo wraps each task in its own element, so that wrapper is the item.
+      item = el.parentElement && el.parentElement !== document.body ? el.parentElement : el;
+    } else {
+      while (item.parentElement && item.parentElement !== document.body &&
+             item.parentElement.querySelectorAll(selector).length === 1) {
+        item = item.parentElement;
+      }
+    }
+    var container = item.parentElement;
+    if (!container || container === document.body) { return; }
+    if (!lists.has(container)) { lists.set(container, []); }
+    var arr = lists.get(container);
+    if (!arr.some(function (x) { return x.el === item; })) { arr.push({ el: item, vals: vals }); }
+  }
+
+  // ---- C) Task list (Work Management, left side) --------------------------
+  // The task bar is kept in a variable so that it still works when the list is empty
+  // (e.g. programmers with no tasks): then it goes right below Octo's filter row.
+  var taskBar = null;
+
+  function isInside(node, anc) {
+    for (var n = node; n; n = n.parentNode) { if (n === anc) { return true; } }
+    return false;
+  }
+  /** Element holding Octo's Application / Open / Programmer dropdowns. */
+  function octoFilterRow() {
+    var d = octoProgDD();
+    if (!d) { return null; }
+    var uls = Array.prototype.filter.call(document.querySelectorAll('ul'), function (ul) {
+      return !ul.closest('.oeg-bar') && Array.prototype.some.call(ul.querySelectorAll('button'), function (b) { return norm(b.textContent) === 'All'; });
+    });
+    var row = d.ul.parentElement;
+    while (row && row !== document.body && !uls.every(function (ul) { return isInside(ul, row); })) { row = row.parentElement; }
+    return row && row !== document.body ? row : null;
+  }
+
+  function processTasks() {
+    startOctoProgrammer();
+    var lists = new Map();
+    var tasks = document.querySelectorAll(TASK_SELECTOR);
+    Array.prototype.forEach.call(tasks, function (task) {
+      var val = labelValue(task, TASK_APP_LABELS);
+      if (!val) { return; }
+      var app = norm(val.textContent).toUpperCase();
+      if (!app) { return; }
+      if (COLORIZE) {
+        val.classList.add('oeg-envval');
+        val.style.setProperty('--oeg-c', appInfo(app).color);
+      }
+      var progEl = labelValue(task, TASK_PROG_LABELS);
+      var prog = progEl ? norm(progEl.textContent) : '';
+      addToList(lists, task, TASK_SELECTOR, { app: app, prog: prog || '(sin programador)' }, tasks.length === 1);
+    });
+    if (lists.size) {
+      var progs = {};
+      lists.forEach(function (items) { items.forEach(function (it) { progs[it.vals.prog] = true; }); });
+      checkStartTasks(progs);
+      lists.forEach(function (items, container) {
+        // One task is enough (a programmer chosen on the server may have just one).
+        if (taskBar && taskBar.parentNode !== container) { container.insertBefore(taskBar, container.firstChild); }
+        layout(TASKS, container, items, 'card', 0, null);
+        taskBar = container.querySelector(':scope > .oeg-bar') || taskBar;      });
+      return;
+    }
+    // No tasks: keep the bar (and the programmer dropdown) usable below Octo's filters.
+    if (!octoProgDD()) { return; }                       // not the Work Management view
+    if (!taskBar || !isInside(taskBar, document.body)) {
+      var row = octoFilterRow();
+      if (!row || !row.parentNode) { return; }
+      taskBar = taskBar || makeBar();
+      row.parentNode.insertBefore(taskBar, row.nextSibling);
+    }
+    buildBar(TASKS, taskBar, { app: {}, prog: {} }, 0, { total: { app: 0, prog: 0 }, n: { app: {}, prog: {} } });
+  }
+
+  // ---- B) Tables with an "Environment" column -----------------------------
+  function processTable(table) {
+    var ths = table.querySelectorAll('thead th');
+    var col = { environment: -1, type: -1, attribute: -1 };
+    for (var i = 0; i < ths.length; i++) {
+      var h = norm(ths[i].textContent).toLowerCase();
+      if (col.hasOwnProperty(h) && col[h] < 0) { col[h] = i; }
+    }
+    var tbody = table.tBodies[0];
+    if (col.environment < 0 || !tbody) { return; }
+    // Rows equal in every column: all but the first (in Octo's original order) are duplicates.
+    // With «Ocultar duplicados» ticked they are hidden and left out of groups and counts.
+    var rows = Array.prototype.filter.call(tbody.children, function (tr) {
+      return tr.tagName === 'TR' && !tr.classList.contains('oeg-group') && tr.cells.length > col.environment;
+    });
+    var firstOf = {}, dupRows = [];
+    rows.forEach(function (tr, i) {
+      var key = Array.prototype.map.call(tr.cells, function (td) { return norm(td.textContent); }).join('\u0001');
+      var pos = tr.dataset.oegPos !== undefined ? +tr.dataset.oegPos : 1e9 + i;   // new rows: after the known ones
+      var f = firstOf[key];
+      if (!f) { firstOf[key] = { tr: tr, pos: pos }; return; }
+      if (pos < f.pos) { dupRows.push(f.tr); firstOf[key] = { tr: tr, pos: pos }; } else { dupRows.push(tr); }
+    });
+    var items = [], dups = dupRows.length;
+    rows.forEach(function (tr) {
+      var dup = dupRows.indexOf(tr) >= 0;
+      tr.classList.toggle('oeg-dup', dup && SOL.state.dedupe);
+      if (dup && SOL.state.dedupe) { return; }
+      var env = norm(tr.cells[col.environment].textContent).toUpperCase();
+      var rawType = col.type >= 0 && tr.cells[col.type] ? norm(tr.cells[col.type].textContent) : '';
+      if (col.attribute >= 0 && tr.cells[col.attribute] && norm(tr.cells[col.attribute].textContent)) {
+        rawType += '.' + norm(tr.cells[col.attribute].textContent);
+      }
+      if (COLORIZE) { tr.classList.add('oeg-item'); }
+      paint(tr, tr.cells[col.environment], env);
+      items.push({ el: tr, vals: { env: env, type: classifyType(rawType), otype: exactType(rawType) } });
+    });
+    if (!items.length) { return; }   // also with one row: groups show its environment and type
+
+    var bar = table.previousElementSibling;
+    if (!bar || !bar.classList.contains('oeg-bar')) {
+      bar = makeBar();
+      table.parentNode.insertBefore(bar, table);
+    }
+    bar.dataset.oegTable = '1';
+    bar.dataset.oegDups = String(dups);
+    layout(SOL, tbody, items, 'row', ths.length || items[0].el.cells.length, bar);
+  }
+
+  // ---- Light / dark theme ---------------------------------------------------
+  function parseColor(s) {
+    var m;
+    s = String(s || '').trim();
+    if ((m = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i))) {
+      var h = m[1].length === 3 ? m[1].replace(/(.)/g, '$1$1') : m[1];
+      return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16), 1];
+    }
+    if ((m = s.match(/^rgba?\(([^)]+)\)$/i))) {
+      var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+      return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+    }
+    return null;
+  }
+  function luminance(c) { return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; }
+
+  /** Black or white text, whichever reads better on the given colour. */
+  function textOn(color) {
+    var c = parseColor(color);
+    return c && luminance(c) > 0.6 ? '#111111' : '#ffffff';
+  }
+
+  /** First opaque background colour from el upwards. */
+  function backgroundOf(el) {
+    while (el && el.nodeType === 1) {
+      var c = parseColor(getComputedStyle(el).backgroundColor);
+      if (c && c[3] > 0.5) { return c; }
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  /** Light theme? Real background behind our toolbar/cards first; VS Code theme class as fallback. */
+  function isLightTheme() {
+    var probes = [document.querySelector('.oeg-bar'), document.querySelector(CARD_SELECTOR), document.body];
+    for (var i = 0; i < probes.length; i++) {
+      var bg = probes[i] && backgroundOf(probes[i]);
+      if (bg) { return luminance(bg) > 0.55; }
+    }
+    var cl = document.body.classList;
+    return cl.contains('vscode-light') || cl.contains('vscode-high-contrast-light');
+  }
+
+  var lastTheme = null;
+  function applyTheme() {
+    var light = isLightTheme();
+    var fg = FIXED_FG || (light ? '#1f1f1f' : '#ffffff');
+    var key = fg + '|' + light;
+    if (key === lastTheme) { return; }
+    lastTheme = key;
+    document.body.classList.toggle('oeg-light', light);
+    var r = document.documentElement.style;
+    r.setProperty('--oeg-fg', fg);
+    r.setProperty('--oeg-sel-bg', light ? '#ffffff' : '#2b2b2b');
+    r.setProperty('--oeg-sel-bd', light ? '#bbbbbb' : '#555555');
+  }
+
+  // ---- Observe Angular re-renders -----------------------------------------
+  var timer = null, busy = false, observer = null;
+  var OBS = { childList: true, subtree: true, characterData: true };
+
+  function run() {
+    timer = null;
+    busy = true;
+    if (observer) { observer.disconnect(); }
+    try {
+      addStyles();
+      try { processCards(); } catch (e) { console.warn('[octo-env] cards', e); }
+      try { clearOldTicks(); } catch (e) { console.warn('[octo-env] ticks', e); }
+      try { processTasks(); } catch (e) { console.warn('[octo-env] tasks', e); }
+      Array.prototype.forEach.call(document.querySelectorAll('table'), function (t) {
+        try { processTable(t); } catch (e) { console.warn('[octo-env] table', e); }
+      });
+      try { applyTheme(); } catch (e) { console.warn('[octo-env] theme', e); }
+      document.body.classList.toggle('oeg-all-loaded', !!window.__octoLoadedAll);
+    } finally {
+      busy = false;
+      if (observer) { observer.observe(document.body, OBS); }
+    }
+  }
+
+  function schedule(now) {
+    if (timer) { clearTimeout(timer); }
+    timer = setTimeout(run, now ? 0 : 150);
+  }
+
+  function start() {
+    observer = new MutationObserver(function () { if (!busy) { schedule(false); } });
+    observer.observe(document.body, OBS);
+    // VS Code switches the body class (vscode-light / vscode-dark) when the theme changes.
+    new MutationObserver(function () { schedule(false); })
+      .observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    schedule(true);
+  }
+
+  if (document.body) { start(); } else { document.addEventListener('DOMContentLoaded', start); }
+})();

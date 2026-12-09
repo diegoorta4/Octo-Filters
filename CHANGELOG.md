@@ -1,0 +1,348 @@
+# Cambios
+
+## 1.17.0
+- **Location en la cabecera del tipo** (Solutions): si todos los fuentes de un grupo del último nivel están en la misma biblioteca, la cabecera muestra «(Location: LIB)» y los fuentes ya no la repiten. Si hay bibliotecas distintas, cada fuente conserva la suya. Sin agrupación, como antes.
+
+## 1.16.0
+- Nuevo botón de grupo **Move** en Solutions (entre Promote y Add to Build Queue): hace *Transfer → Move* de Octo con los fuentes marcados del grupo, o todos si no hay ninguno marcado. Como los demás, pide un segundo clic.
+
+## 1.15.6
+- Tareas con **un solo fuente**: ahora sí se reconoce la lista (antes se buscaba hasta la página entera) y salen la barra y los grupos de entorno y tipo.
+
+## 1.15.5
+- Con **un solo fuente** (en Solutions o en una tabla) también se muestran la barra y los grupos de entorno y tipo, para ver de un vistazo dónde está (p. ej. TMP · Producción).
+
+## 1.15.4
+- **Select All** con filtros: la casilla se queda marcada mientras estén marcados todos los fuentes que se ven, y al desmarcarla se desmarcan todos.
+
+## 1.15.3
+- **Select All** con filtros: si ya están marcados todos los fuentes que se ven, pulsarlo los desmarca todos (antes volvía a marcarlos y no había forma de desmarcar).
+
+## 1.15.2
+- **Select All** de Octo en Solutions respeta los filtros: al marcarlo, se desmarcan enseguida los fuentes que los filtros ocultan. Los de un grupo plegado sí cuentan (están dentro del filtro).
+
+## 1.15.1
+- Add to Build Queue del editor: busca el fuente abierto también si su ruta viene escrita de otra forma, y deja en la salida «Octo-Filters» qué ha encontrado (para ver por qué no reconoce un fuente).
+
+## 1.15.0
+- **Add to Build Queue en el clic derecho del editor**: en un fuente abierto desde una tarea de Octo,
+  el menú contextual tiene «Add to Build Queue», que añade ese fuente a la Build Queue de su tarea
+  (abre la vista Build Queue de Octo con el objeto, como su propio botón).
+- Para saber la tarea y el objeto del fuente abierto, se deja visible la lista de fuentes abiertos de
+  Octo (una línea marcada en su `dist/extension.js`, que se quita con «Octo-Filters: quitar» o al
+  desinstalar). Hace falta recargar la ventana una vez.
+- Si falta el objeto o la tarea, avisa y no añade nada (Octo añadiría la tarea entera).
+
+## 1.14.0
+- **Ocultar duplicados** en las tablas con columna Environment (p. ej. Components): casilla junto a
+  «Filtros y agrupación». Con «Merge Related Applications» de Octo encendido, una fila puede salir dos
+  veces; marcada, se ve solo la primera de las que son iguales en todas las columnas y las demás no
+  cuentan en grupos ni filtros. El número entre paréntesis dice cuántas hay repetidas. Se recuerda.
+
+## 1.13.4
+- Icono de Add to Build Queue de un fuente: al pasar el ratón se pone **rosa** como los iconos de Octo.
+
+## 1.13.3
+- Icono de Add to Build Queue de un fuente: ahora es una **copia del botón del último icono de Octo**
+  (el cohete), con sus mismas clases y estilo, y va **justo detrás de él**. Se localiza por su posición
+  en pantalla (el que queda más a la derecha), sin contar el menú «...» de Octo. Antes no se
+  encontraban los iconos porque son botones y quedaba a la izquierda del ojo.
+
+## 1.13.2
+- Icono de Add to Build Queue de un fuente: **un solo clic** lo añade (sin confirmación). Ahora encuentra
+  los iconos de Octo aunque estén dibujados como SVG, así que queda a la derecha del último (el cohete)
+  y con su mismo tamaño.
+
+## 1.13.1
+- Icono de Add to Build Queue de un fuente: **solo en los fuentes de PRG** (desarrollo), siempre al
+  **final** de los iconos de Octo (también si Octo pinta uno después) y con su **mismo color y tamaño**.
+
+## 1.13.0
+- **Add to Build Queue de un solo fuente:** icono al final de la línea de cada fuente en Solutions,
+  después de los iconos de Octo. Primer clic pide confirmar; el segundo añade solo ese fuente (los
+  demás marcados se desmarcan). Usa el mismo camino que el botón de grupo y el ajuste `botonesGrupo`.
+
+## 1.12.0
+- Ajustes y comandos en **inglés y español**: VS Code muestra las descripciones en el idioma en que
+  esté (`package.nls.json` en inglés, `package.nls.es.json` en español).
+- **Tema claro:** el valor de entorno y de *App:* sale algo más oscuro para leerse bien sobre blanco.
+  Los botones de grupo, al pasar el ratón o al pedir confirmación, ponen el texto negro o blanco
+  según su color (antes, con ámbar o turquesa, costaba leerlo).
+- Limpieza: fuera los estilos de un tercer nivel del árbol que ya no existe, comentarios de
+  funciones quitadas y la parte del parche que añadía el enganche a la Build Queue (se mantiene
+  solo la que lo borra si quedó de la 1.7.1–1.7.2).
+
+## 1.11.8
+- Icono propio de la extensión (`images/icon.png`): un árbol con cabeceras de color y filas
+  sangradas, como la vista agrupada de Solutions. Sin cambios de funcionamiento.
+
+## 1.11.7
+- README en inglés y en español, con dos imágenes de ejemplo (datos inventados): la pestaña
+  Solutions agrupada y la lista de tareas agrupada por programador.
+- El paquete incluye las imágenes (`images/`). Sin cambios de funcionamiento.
+
+## 1.11.6
+- El sangrado se aplica al bloque entero de cada fuente (el de Octo, con su línea de puntos y la
+  casilla de selección múltiple): la línea divisora empieza a la altura del fuente.
+
+## 1.11.5
+- Solutions: cada fuente sale sangrado un escalón más a la derecha que la cabecera de su type,
+  para que se vea dentro del árbol. Con «Filtros y agrupación» desmarcada, sin sangrado (como Octo).
+
+## 1.11.4
+- Vuelta a la 1.10.4: se quitan los iconos de las cabeceras (1.11.0–1.11.2) y la comprobación
+  periódica de la 1.11.3. El script es el mismo que en 1.10.4.
+
+## 1.11.3
+- Solutions se podía quedar desordenado (fuentes en el orden de Octo, fuera de sus grupos y sin
+  barra de color) después de que Octo volviera a pintar la lista. Ahora:
+  - un fallo al poner la línea única o los iconos ya no corta la agrupación;
+  - cada 2 s se comprueba si hay fuentes sin procesar o movidos por Octo, y se reorganiza;
+  - si hay un error, sale un aviso con el mensaje para poder diagnosticarlo.
+
+## 1.11.2
+- Icono también en las cabeceras de entorno, detrás de la cantidad: PRG `fa-laptop-code`,
+  TESTC `fa-clone`, TMP `fa-triangle-exclamation`, PROD `fa-circle-check`.
+
+## 1.11.1
+- El icono de las cabeceras de type va detrás de la cantidad: «*FILE.DSPF (2) 🖥».
+- Icono también para los programas (RPGLE, SQLRPGLE, CL...): `fa-file-code`.
+
+## 1.11.0
+- Icono en las cabeceras de type del árbol de Solutions: pantalla (`fa-desktop`) para DSPF y
+  base de datos (`fa-database`) para ficheros (PF, LF, TABLE...). Iconos de Font Awesome, que ya
+  carga Octo.
+
+## 1.10.4
+- Botones de grupo (Checkout, Promote, Add to Build Queue): si la selección múltiple de Octo estaba
+  apagada, se vuelve a apagar al terminar (antes se quedaba encendida con las casillas a la vista).
+  Si ya estaba encendida, se deja como estaba.
+
+## 1.10.3
+- Lista de tareas: si el desplegable *Programmer* de Octo tenía un programador elegido (p. ej. ZBORJA)
+  y se recargaba la ventana, pasaba a *Current* pero seguían las tareas de ese programador (la
+  petición antigua de Octo llegaba después). Ahora, si la extensión cambia el desplegable al
+  arrancar, pide la lista otra vez a los 3 segundos.
+
+## 1.10.2
+- La librería junto al nombre sale como «(Location: DORMOD)», con el mismo color y tamaño de letra
+  que el nombre del fuente (antes salía en negro y no se veía con el tema oscuro).
+
+## 1.10.1
+- Corregido «una línea por fuente»: en 1.10.0 se ocultaba el nombre y quedaba la línea de
+  Environment / Status / Type. Ahora se oculta la línea que contiene «Environment:» (buscada por su
+  etiqueta, no por la maquetación de Octo) y la librería se muestra justo después del nombre.
+
+## 1.10.0
+- Solutions: cada fuente ocupa **una sola línea**: el nombre y, a su derecha, la librería
+  (Location). Environment, Status y Type se ocultan: ya salen en las cabeceras.
+  Con «Filtros y agrupación» desmarcada se ve como en Octo. Ajuste `fuentesEnUnaLinea`.
+
+## 1.9.0
+- Solutions se agrupa siempre por **entorno y type exacto**: se quita el desplegable «Agrupar por»
+  y el ajuste `agrupacionPorDefecto`. La casilla «Filtros y agrupación» sigue permitiendo ver la
+  lista tal cual la muestra Octo, y los filtros de Entorno y Tipo siguen igual.
+
+## 1.8.1
+- «Entorno y type exacto» es la primera opción de «Agrupar por» y la agrupación por defecto.
+- Quien tenía guardado «Entorno» (el antiguo valor por defecto) pasa una vez a «Entorno y type
+  exacto». Si después vuelve a elegir «Entorno», se respeta.
+
+## 1.8.0
+- «Agrupar por» admite el **type exacto** de Octo (`*PGM.RPGLE`, `*PGM.SQLRPGLE`, `*FILE.DSPF`...),
+  no solo las categorías: «Type exacto», «Entorno y type exacto» y «Entorno, tipo y type exacto»
+  (árbol de tres niveles). Cada cabecera se pliega por separado y lleva sus botones de grupo.
+- Agrupación inicial por defecto: «Entorno y type exacto» (solo para quien no haya elegido otra).
+
+## 1.7.3
+- Quitado «Compilar X y ver resultado» (clic derecho en un fuente) y su ajuste
+  `compilarConClicDerecho`: el release automático no funcionaba en la Build Queue de Octo.
+  Al arrancar se borra de `dist/octo-app/main*.js` la línea `/*OCTO-FILTERS:BQ*/` que añadían
+  las versiones 1.7.1 y 1.7.2. Lo demás queda como en 1.6.x (botones de grupo incluidos).
+
+## 1.7.2
+- «Compilar X y ver resultado»: el estado *OPEN (reloj de arena) cuenta como «en la cola, sin lanzar»
+  (antes se tomaba por «ya lanzado» y se quedaba esperando sin hacer el release).
+- Si a los 20 s del release sigue sin lanzarse, lo vuelve a intentar (hasta 3 veces).
+- El aviso indica si el panel Build Queue aún no tiene el parche cargado.
+
+## 1.7.1
+- «Compilar X y ver resultado» (clic derecho en un fuente) ya no necesita tocar nada en la Build Queue.
+  En vez de buscar y pulsar sus botones, usa las propias funciones del panel Build Queue de Octo:
+  1. espera a que el fuente entre en la cola;
+  2. **vacía la cola**: borra las demás entradas de la tarea, una a una;
+  3. hace el release solo de ese objeto;
+  4. espera a que termine y abre su **Compile Result**.
+  Para ello añade una línea a `dist/octo-app/main*.js` (entre `/*OCTO-FILTERS:BQ*/` y
+  `/*OCTO-FILTERS:BQ-END*/`) que deja el panel Build Queue accesible al script. Se quita con el ajuste
+  `compilarConClicDerecho`, con «Octo-Filters: quitar» o al desinstalar.
+- Si el Auto-Release de Octo ya lo ha lanzado, no borra ni lanza nada: espera y abre el resultado.
+
+## 1.7.0
+- **Clic derecho en un fuente** (pestaña Solutions) → **«Compilar X y ver resultado»**:
+  1. lo añade a la Build Queue (solo ese fuente);
+  2. en el panel Build Queue selecciona solo su fila y pulsa *Release Queue*, así que se lanza solo ese
+     objeto aunque haya otros en la cola;
+  3. espera a que termine (refrescando la cola) y abre su **Compile Result**.
+  Abajo a la derecha del panel Build Queue se ve en qué paso va. Ajuste `compilarConClicDerecho`.
+
+## 1.6.5
+- Arreglo: al apagar la selección múltiple de Octo, las casillas desaparecían pero Octo seguía
+  recordando las marcadas, y los botones de grupo las usaban (p. ej. Promote de 2 cuando el grupo tiene 4).
+  Ahora, con la selección múltiple apagada, los botones cogen todo el grupo. Y si se apaga y se vuelve
+  a encender, las casillas salen desmarcadas.
+
+## 1.6.4
+- Los botones de grupo **Checkout** y **Promote** también piden confirmar con un segundo clic
+  («¿Promote de N? Pulsa otra vez»), como Add to Build Queue. Sin el segundo clic en 4 segundos, se cancela.
+
+## 1.6.3
+- El botón de grupo «Build Queue» pasa a llamarse «Add to Build Queue», como en el menú de Octo.
+
+## 1.6.2
+- Botones de grupo en Solutions: el menú *Actions* (…) de Octo ya no se ve abrirse mientras el botón
+  lo usa; solo aparece el asistente (o el Build Queue). Si algo falla, el menú se cierra y sale el aviso.
+
+## 1.6.1
+- Botones de grupo en Solutions: si en el grupo hay fuentes marcados (casillas de la selección múltiple),
+  Checkout / Promote actúan solo sobre esos; si no hay ninguno marcado, sobre todo el grupo.
+- Nuevo botón **Build Queue** en cada grupo (*Actions → Add to Build Queue*). Como Octo lo añade
+  directamente, sin asistente, el botón pide un segundo clic para confirmar («¿Añadir N? Pulsa otra vez»).
+- Arreglo: a veces había que pulsar varias veces. Las cabeceras de grupo se rehacían cada vez que Octo
+  cambiaba algo en pantalla y el clic se perdía; ahora se reutilizan. Además se reintenta abrir el menú
+  de Octo si no responde al primer clic, y un fallo ya no deja los botones bloqueados.
+- La fila «Select All» de Octo tapaba la barra de filtros al hacer scroll: ahora tiene fondo.
+
+## 1.6.0
+- Pestaña Solutions: botones **Checkout** y **Promote** en cada cabecera de grupo (p. ej. «TESTC — Clon (3)»).
+  Hacen lo mismo que marcar a mano esos fuentes con la selección múltiple de Octo y elegir
+  *Actions → Transfer → Checkout / Promote*: Octo abre un solo asistente para todos y allí se confirma
+  como siempre. Solo entran los fuentes visibles del grupo (con los filtros de Entorno y Tipo aplicados).
+  Se pueden quitar con el ajuste `botonesGrupo`.
+
+## 1.5.1
+- Arreglo: al recargar la ventana, Octo mostraba «Current» pero con las tareas de todos (su primera petición
+  sale con *All* mientras recupera su filtro guardado). Ahora, al arrancar, si Octo está en Current y hay
+  tareas de varios programadores, se recarga la lista (como pulsar su lupa), como mucho 3 veces y esperando
+  a que Octo termine de cargar.
+
+## 1.5.0
+- Desplegable «Programador»: marcar casillas ya no carga nada. La selección se aplica de una vez al pulsar
+  el nuevo botón **Filtrar**, al pulsar fuera del desplegable o al volver a pulsar el desplegable
+  (Escape la descarta). Así Octo carga una sola vez para varios programadores.
+- Al iniciar o recargar, la lista de tareas empieza siempre como al abrirla: sin filtros, con la agrupación
+  y la casilla por defecto, y el *Programmer* de Octo en **Current**. Como Octo aún está cargando al
+  arrancar y puede volver a poner su valor guardado, se insiste unos segundos hasta que quede en Current
+  (se deja de insistir en cuanto tocas un filtro).
+
+## 1.4.3
+- Al marcar el primer programador en «Programador», la lista se agrupa por programador (salvo que la
+  agrupación ya lo incluya, p. ej. «App y programador»). Se puede cambiar después en «Agrupar por».
+
+## 1.4.2
+- Al marcar programadores en «Programador», el desplegable *Programmer* de Octo pasa a **All**, esté donde esté
+  (si no, Octo solo enviaría las tareas de uno).
+- Al quitar el filtro (o desmarcar el último programador), el de Octo vuelve a **Current**.
+- Al entrar, el filtro «Programador» empieza vacío y el de Octo se pone en **Current**.
+- Arreglo: con la lista vacía (p. ej. un programador sin tareas con los filtros de Octo), la barra dejaba de
+  responder y el desplegable no se abría. Ahora sigue funcionando y avisa de que no hay tareas.
+
+## 1.4.1
+- Arreglo: con 1.4.0, Octo se bloqueaba unos segundos y daba «Failed to fetch all entities». Cada tarea que
+  pinta Octo hace sus propias consultas al servidor (conflictos de versión, errores de compilación), y se
+  pintaban las 379 a la vez. Ahora solo se cargan todas las páginas cuando hay programadores marcados en
+  «Programador», y Octo pinta solo sus tareas. Sin programadores marcados, la lista va como siempre (páginas de 50).
+- Al marcar o quitar programadores, Octo recarga la lista él solo (como si pulsaras su lupa).
+
+## 1.4.0
+- Lista de tareas **sin páginas**: después de la página 1, Octo pide también las demás de 50 en 50 (el tamaño
+  que admite el servidor) y las junta en una sola lista con scroll. El paginador se oculta. Así el filtro
+  «Programador» funciona con **varios** programadores a la vez sobre todas las tareas, igual que el de App.
+  Ajuste `tareasCargarTodas` (activado por defecto). Si una página falla, se muestran las que se cargaron.
+- El desplegable «Programador» vuelve a ser independiente: ya no cambia el filtro de Octo ni le sigue.
+
+## 1.3.6
+- Arreglo: con un programador marcado en «Programador» y el desplegable de Octo cambiado a mano a «All», la lista
+  salía vacía (se filtraba por ese programador una página sin sus tareas). Ahora el desplegable de la extensión sigue
+  al de Octo: un programador → ese; *All*, *Current* o *Unassigned* → «Todos».
+
+## 1.3.5
+- Arreglo: el filtro «Programador» solo miraba la página de 50 tareas que Octo tenía cargada, así que un
+  programador cuyas tareas estaban en otra página salía con 0. Ahora, con **un** programador marcado, se elige
+  también en el desplegable de Octo y el servidor trae todas sus tareas. Con varios, el desplegable de Octo
+  vuelve a «All» y se filtra la página que se ve (sale un aviso). Al quitar el filtro, Octo vuelve a «All».
+- La barra también sale cuando la lista tiene una sola tarea.
+
+## 1.3.4
+- La lista de tareas vuelve a las páginas de 50 de Octo: el servidor de TD/OMS rechaza páginas más grandes
+  (probado con 200, 999 y 1000: «is not valid for field 'recordsPerPage'»). `tareasPorPagina` pasa a valer 0
+  por defecto (no toca el código de Octo) y queda como ajuste experimental. Al actualizar se deja Octo como el original.
+
+## 1.3.3
+- El servidor de TD/OMS también rechaza 999 tareas por página. Ahora se piden 200 (por defecto y como máximo).
+  Si hay más de 200 tareas, Octo vuelve a mostrar páginas de 200.
+
+## 1.3.2
+- Arreglo: con 1000 tareas por página el servidor de TD/OMS daba el error «Value '1000' is not valid for field
+  'recordsPerPage'» y la lista salía vacía. Ahora se piden 999 (el máximo que admite) y el ajuste `tareasPorPagina`
+  no deja pasar de 999.
+
+## 1.3.1
+- Arreglo: la lista de tareas de VS Code seguía en páginas de 50. Octo tiene dos vistas Work Management
+  (web y VS Code) y solo se cambiaba la de la web; ahora se cambian las dos.
+- El filtro de App vuelve a aplicarse también con programadores marcados.
+- Con programadores marcados, la lista sale ordenada por programador en el orden en que se marcaron y,
+  dentro de cada uno, por App.
+- Los números de los botones cuentan solo lo que pasa los demás filtros (p. ej. App cuenta solo las
+  tareas de los programadores marcados).
+
+## 1.3.0
+- Lista de tareas sin páginas: Octo pedía las tareas de 50 en 50 y las repartía en páginas; ahora pide hasta 1000
+  de una vez y salen todas en una sola lista (ajuste `tareasPorPagina`; 0 = como Octo). Se deshace al quitar o desinstalar.
+- Con programadores marcados se ven todas sus tareas, sea cual sea la App (el filtro de App se queda atenuado y no se aplica).
+- Desplegable «Programador»: al marcar a alguien la lista ya no vuelve arriba; se cierra al pulsar fuera (también fuera
+  del panel de Octo) o con Escape.
+
+## 1.2.0
+- Lista de tareas: filtro por programador en un desplegable con casillas (✓) y buscador, hasta 5 a la vez
+  (ajuste `maxProgramadores`). La lista sale del filtro *Current* de Octo y de las tareas visibles.
+- «Agrupar por» en la lista de tareas: App, Programador, App y programador, Programador y app.
+- `tareasAgruparPorDefecto` se sustituye por `tareasAgrupacionPorDefecto`.
+
+## 1.1.1
+- Arreglo: la lista de tareas no mostraba la barra tras instalar o actualizar. La extensión se activa
+  ahora al abrir el panel Work Management (antes de que Octo lo pinte) y, si el script cambia,
+  ofrece «Recargar ventana» para que lo cojan las vistas que ya estaban abiertas.
+- Colores de App más visibles: ENTCF turquesa, ENTSF rosa.
+
+## 1.1.0
+- Lista de tareas (Work Management): ordenar por aplicación (ENTCF, ENTSF, resto), filtro por App con
+  selección múltiple, casilla «Agrupar» con cabeceras plegables y casilla general para dejarla como en Octo.
+- Nuevos ajustes: `apps`, `tareasOrdenarPorDefecto`, `tareasAgruparPorDefecto`.
+
+## 1.0.0
+- Nuevo nombre: **Octo-Filters** (`diegoorta.octo-filters`). Sustituye a «Octo Entornos» (`diegoorta.octo-entornos`): desinstala la antigua.
+- Los ajustes pasan a llamarse `octoFilters.*` (antes `octoEntornos.*`).
+- Nuevos marcadores del parche (`OCTO-FILTERS`); al aplicarse quita también los de versiones anteriores.
+
+## 0.4.0
+- Texto de la barra y de las cabeceras legible con cualquier tema: negro con fondo claro, blanco con fondo oscuro.
+  Se detecta por el fondo real de Octo (con el tema de VS Code como respaldo) y se adapta al cambiar de tema.
+- Texto de los botones activos en negro o blanco según el color del botón.
+- `colorTexto` pasa a valer `auto` por defecto (admite un color fijo).
+
+## 0.3.0
+- Filtro por tipo (Pantallas, Programas, Ficheros, Impresos, Otros), con selección múltiple. Se combina con el de entorno.
+- «Agrupar por»: Entorno, Tipo, Entorno y tipo, Tipo y entorno, o Sin agrupar (los grupos anidados también se pliegan).
+- Casilla general «Filtros y agrupación»: desmarcada, la lista se ve tal cual la muestra Octo.
+- Nuevos ajustes: `tipos`, `colorear`, `filtrosActivosPorDefecto`, `agrupacionPorDefecto` (sustituye a `agruparPorDefecto`).
+
+## 0.2.0
+- Filtro con selección múltiple: se pueden mostrar varios entornos a la vez (p. ej. PRG y TESTC).
+- TESTC se muestra como «Clon».
+- Nuevo entorno TEST («Pruebas», morado), entre PRG y TESTC.
+
+## 0.1.0
+- Primera versión: color, filtro y agrupación por entorno en la pestaña Solutions y en las tablas de Octo.
+- Entornos, colores y color de texto configurables.
+- Se vuelve a aplicar sola al arrancar VS Code y cuando se actualiza Octo; se quita al desinstalar.

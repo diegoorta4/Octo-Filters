@@ -1,0 +1,185 @@
+{
+  "name": "octo-filters",
+  "displayName": "Octo-Filters",
+  "description": "%description%",
+  "version": "1.17.0",
+  "publisher": "diegoorta",
+  "icon": "images/icon.png",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "octo",
+    "tdoms",
+    "remain",
+    "ibmi"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onView:plugin_workmanagement_view",
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "scripts": {
+    "vscode:uninstall": "node ./uninstall.js"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "octoFilters.aplicar",
+        "title": "%command.aplicar%"
+      },
+      {
+        "command": "octoFilters.quitar",
+        "title": "%command.quitar%"
+      },
+      {
+        "command": "octoFilters.addToBuildQueue",
+        "title": "Add to Build Queue",
+        "category": "Octo-Filters"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "octoFilters.addToBuildQueue",
+          "when": "resourceScheme == octofs",
+          "group": "navigation@100"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "octoFilters.addToBuildQueue",
+          "when": "resourceScheme == octofs"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Octo-Filters",
+      "properties": {
+        "octoFilters.activado": {
+          "type": "boolean",
+          "default": true,
+          "description": "%activado%"
+        },
+        "octoFilters.entornos": {
+          "type": "array",
+          "description": "%entornos%",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "description": "%entornos.name%" },
+              "label": { "type": "string", "description": "%entornos.label%" },
+              "color": { "type": "string", "description": "%entornos.color%" }
+            },
+            "required": [ "name", "color" ]
+          },
+          "default": [
+            { "name": "PRG", "label": "Desarrollo", "color": "#3b82f6" },
+            { "name": "TEST", "label": "Pruebas", "color": "#a855f7" },
+            { "name": "TESTC", "label": "Clon", "color": "#f59e0b" },
+            { "name": "TMP", "label": "Producción", "color": "#ef4444" }
+          ]
+        },
+        "octoFilters.colorTexto": {
+          "type": "string",
+          "default": "auto",
+          "description": "%colorTexto%"
+        },
+        "octoFilters.tipos": {
+          "type": "array",
+          "description": "%tipos%",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "description": "%tipos.name%" },
+              "color": { "type": "string", "description": "%tipos.color%" },
+              "tipos": { "type": "array", "items": { "type": "string" }, "description": "%tipos.tipos%" }
+            },
+            "required": [ "name", "tipos" ]
+          },
+          "default": [
+            { "name": "Pantallas", "color": "#22d3ee", "tipos": [ "DSPF" ] },
+            { "name": "Programas", "color": "#34d399", "tipos": [ "RPGLE", "SQLRPGLE", "RPG", "SQLRPG", "RPG38", "CLLE", "CLP", "CL", "CBLLE", "SQLCBLLE", "CBL", "*PGM", "*SRVPGM", "*MODULE" ] },
+            { "name": "Ficheros", "color": "#f472b6", "tipos": [ "PF", "LF", "PF38", "LF38", "TABLE", "VIEW", "INDEX", "*FILE" ] },
+            { "name": "Impresos", "color": "#a3e635", "tipos": [ "PRTF" ] }
+          ]
+        },
+        "octoFilters.apps": {
+          "type": "array",
+          "description": "%apps%",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "description": "%apps.name%" },
+              "label": { "type": "string", "description": "%apps.label%" },
+              "color": { "type": "string", "description": "%apps.color%" }
+            },
+            "required": [ "name" ]
+          },
+          "default": [
+            { "name": "ENTCF", "label": "", "color": "#2dd4bf" },
+            { "name": "ENTSF", "label": "", "color": "#f472b6" }
+          ]
+        },
+        "octoFilters.tareasOrdenarPorDefecto": {
+          "type": "boolean",
+          "default": true,
+          "description": "%tareasOrdenarPorDefecto%"
+        },
+        "octoFilters.tareasAgrupacionPorDefecto": {
+          "type": "string",
+          "enum": [ "ninguna", "app", "programador", "app-programador", "programador-app" ],
+          "enumDescriptions": [ "%tareasAgrupacion.ninguna%", "%tareasAgrupacion.app%", "%tareasAgrupacion.programador%", "%tareasAgrupacion.app-programador%", "%tareasAgrupacion.programador-app%" ],
+          "default": "ninguna",
+          "description": "%tareasAgrupacionPorDefecto%"
+        },
+        "octoFilters.maxProgramadores": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 50,
+          "description": "%maxProgramadores%"
+        },
+        "octoFilters.tareasCargarTodas": {
+          "type": "boolean",
+          "default": true,
+          "description": "%tareasCargarTodas%"
+        },
+        "octoFilters.tareasPorPagina": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 200,
+          "description": "%tareasPorPagina%"
+        },
+        "octoFilters.botonesGrupo": {
+          "type": "boolean",
+          "default": true,
+          "description": "%botonesGrupo%"
+        },
+        "octoFilters.fuentesEnUnaLinea": {
+          "type": "boolean",
+          "default": true,
+          "description": "%fuentesEnUnaLinea%"
+        },
+        "octoFilters.colorear": {
+          "type": "boolean",
+          "default": true,
+          "description": "%colorear%"
+        },
+        "octoFilters.filtrosActivosPorDefecto": {
+          "type": "boolean",
+          "default": true,
+          "description": "%filtrosActivosPorDefecto%"
+        }
+      }
+    }
+  }
+}

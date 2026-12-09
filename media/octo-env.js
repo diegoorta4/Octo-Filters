@@ -1272,7 +1272,7 @@
     if (!on || BQ_ENVS.indexOf(env) < 0) { if (btn) { btn.remove(); } return; }
     // Octo's icons on the source line (eye, tree, compare, rocket...; often buttons, maybe Font Awesome
     // SVGs): the one furthest right on screen. Menu triggers («...») and hidden ones do not count.
-    var last = null, lastRight = -Infinity, n = 0;
+    var last = null, lastRight = -Infinity, n = 0, first = null, firstLeft = Infinity;
     Array.prototype.forEach.call(card.querySelectorAll('i, svg'), function (ic) {
       n++;
       if (btn && btn.contains(ic)) { return; }
@@ -1288,19 +1288,29 @@
         right = r.right;
       }
       if (right >= lastRight) { lastRight = right; last = ic; }
+      // The look comes from the leftmost icon (the eye): the last ones can be warnings
+      // (version-change arrows in orange / red) and their colour must not spread to ours.
+      var left = ic.getBoundingClientRect ? ic.getBoundingClientRect().left : n;
+      if (left < firstLeft) { firstLeft = left; first = ic; }
     });
-    // Its holder: the button / span around the icon (only the icon inside), or the icon itself.
-    var holder = last;
-    while (holder && holder.parentElement && holder.parentElement !== card &&
-           (holder.parentElement.tagName === 'SPAN' || holder.parentElement.tagName === 'BUTTON') &&
-           holder.parentElement.querySelectorAll('i, svg').length === 1) { holder = holder.parentElement; }
-    if (holder === last) { holder = null; }
+    var ref = first || last;
+    function holderOf(icon) {
+      var h = icon;
+      while (h && h.parentElement && h.parentElement !== card &&
+             (h.parentElement.tagName === 'SPAN' || h.parentElement.tagName === 'BUTTON') &&
+             h.parentElement.querySelectorAll('i, svg').length === 1) { h = h.parentElement; }
+      return h === icon ? null : h;
+    }
+    // Holders: the button / span around an icon (only the icon inside). We go after the last one,
+    // and copy the look of the first one.
+    var holder = last ? holderOf(last) : null;
+    var model = ref ? holderOf(ref) : null;
     // Ours is a copy of the rocket's holder (same classes, style and Angular attributes: same look),
     // with our own icon; rebuilt if that holder changes kind.
-    var want = holder ? holder.tagName : 'SPAN';
+    var want = model ? model.tagName : 'SPAN';
     if (btn && btn.tagName !== want) { btn.remove(); btn = null; }
     if (!btn) {
-      btn = holder ? holder.cloneNode(false) : document.createElement('span');
+      btn = model ? model.cloneNode(false) : document.createElement('span');
       if (btn.removeAttribute) { btn.removeAttribute('id'); btn.removeAttribute('disabled'); }
       btn.classList.add('oeg-bq1');
       if (btn.tagName === 'BUTTON') { btn.type = 'button'; }
@@ -1327,7 +1337,7 @@
     btn.style.setProperty('--oeg-on-fg', textOn(c));
     // Same icon colour and size as the rocket.
     var mine = btn.querySelector('i, svg');
-    var cs = last && window.getComputedStyle ? getComputedStyle(last) : null;
+    var cs = ref && window.getComputedStyle ? getComputedStyle(ref) : null;
     if (mine && cs) {
       if (cs.color && mine.style.color !== cs.color) { mine.style.color = cs.color; }
       if (cs.fontSize && mine.style.fontSize !== cs.fontSize) { mine.style.fontSize = cs.fontSize; }

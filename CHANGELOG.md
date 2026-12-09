@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.17.1
+
+- El icono «Add to Build Queue» de cada fuente toma el color del primer icono de Octo (el ojo), no del último: ya no se pinta naranja o rojo cuando Octo avisa de posibles cambios de versión.
+
 ## 1.17.0
 - **Location en la cabecera del tipo** (Solutions): si todos los fuentes de un grupo del último nivel están en la misma biblioteca, la cabecera muestra «(Location: LIB)» y los fuentes ya no la repiten. Si hay bibliotecas distintas, cada fuente conserva la suya. Sin agrupación, como antes.
 

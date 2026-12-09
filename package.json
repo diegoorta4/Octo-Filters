@@ -2,7 +2,7 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.17.0",
+  "version": "1.17.1",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",

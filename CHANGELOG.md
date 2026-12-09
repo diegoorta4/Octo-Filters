@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.18.0
+
+- **Fechas de línea** en los fuentes abiertos desde una tarea de Octo: delante de cada línea, su fecha de modificación (SRCDAT), como «Mostrar fechas» en RDi. Las líneas nuevas o cambiadas sin guardar llevan la fecha de hoy, resaltada.
+- Necesita Code for IBM i conectado a la misma máquina; sin él no se ve nada. Lee el miembro una sola vez, al abrir el fuente, y nunca después de guardar.
+- Nuevo ajuste `octoFilters.fechasLinea` (activado por defecto) y comando «Octo-Filters: mostrar/ocultar fechas de línea».
+
 ## 1.17.1
 
 - El icono «Add to Build Queue» de cada fuente toma el color del primer icono de Octo (el ojo), no del último: ya no se pinta naranja o rojo cuando Octo avisa de posibles cambios de versión.

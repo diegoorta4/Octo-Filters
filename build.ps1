@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 $root = $PSScriptRoot
 $pkg  = Get-Content (Join-Path $root 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$files = @('package.json', 'extension.js', 'patcher.js', 'uninstall.js', 'media/octo-env.js', 'README.md', 'CHANGELOG.md', 'LICENSE.txt',
+$files = @('package.json', 'extension.js', 'lineDates.js', 'patcher.js', 'uninstall.js', 'media/octo-env.js', 'README.md', 'CHANGELOG.md', 'LICENSE.txt',
            'images/solutions.png', 'images/tasks.png',   # README images (made-up data)
            'images/icon.png',                            # extension icon (package.json "icon")
            'package.nls.json', 'package.nls.es.json')   # settings texts: English (default) and Spanish

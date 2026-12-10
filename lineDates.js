@@ -309,7 +309,10 @@ function activateLineDates(context, options = {}) {
     const previous = cache.get(key);
     if (!force && previous) return; // 'noData' is not retried until Code for IBM i connects again
     const conn = connection();
-    if (!conn) return; // retried on connect or when the editor becomes visible again
+    if (!conn) { // retried on connect or when the editor becomes visible again
+      logOnce('noconn', 'Code for IBM i is not connected: no dates until it connects.');
+      return;
+    }
     const m = memberFromUri(doc.uri) || memberFromName(doc);
     if (!m) {
       if (!nameOnlyFromUri(doc.uri)) logOnce('uri:' + key, `Not a source member, skipped: ${key}`);
@@ -426,6 +429,8 @@ function activateLineDates(context, options = {}) {
       if (!instance || typeof instance.subscribe !== 'function') return;
       instance.subscribe(context, 'connected', 'lineDates.connected', () => {
         cache.clear();
+        reported.delete('noconn');
+        log('Code for IBM i connected: reading the dates again.');
         refreshVisible(true);
       });
     }).catch((e) => log(`Could not hook into Code for IBM i: ${errorText(e)}`));

@@ -2,7 +2,7 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.19.0",
+  "version": "1.19.3",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",
@@ -47,6 +47,10 @@
       {
         "command": "octoFilters.alternarFechasLinea",
         "title": "%command.alternarFechasLinea%"
+      },
+      {
+        "command": "octoFilters.alternarFechasLineaMenu",
+        "title": "%command.alternarFechasLineaMenu%"
       }
     ],
     "menus": {
@@ -55,12 +59,21 @@
           "command": "octoFilters.addToBuildQueue",
           "when": "resourceScheme == octofs",
           "group": "navigation@100"
+        },
+        {
+          "command": "octoFilters.alternarFechasLineaMenu",
+          "when": "resourceScheme == octofs",
+          "group": "1_modification@100"
         }
       ],
       "commandPalette": [
         {
           "command": "octoFilters.addToBuildQueue",
           "when": "resourceScheme == octofs"
+        },
+        {
+          "command": "octoFilters.alternarFechasLineaMenu",
+          "when": "false"
         }
       ]
     },

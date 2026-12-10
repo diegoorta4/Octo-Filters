@@ -1,5 +1,17 @@
 # Cambios
 
+## 1.19.3
+
+- Fechas de línea sin conexión: si Code for IBM i no está conectado, al encenderlas avisa de que hay que conectarse, y la Salida lo dice (antes no se veía nada y no decía por qué).
+
+## 1.19.2
+
+- «Mostrar/Ocultar Fecha» del botón derecho cambia el ajuste por sí mismo, sin depender de otro comando, y lo apunta en la Salida.
+
+## 1.19.1
+
+- Opción **Mostrar/Ocultar Fecha** en el menú del botón derecho del editor (fuentes abiertos desde Octo): enciende o apaga las fechas de línea.
+
 ## 1.19.0
 
 - **Fuentes bloqueados:** con la tarjeta compacta, el estado y el candado de Octo se ven en la línea del nombre, entre paréntesis («(*LOCK 🔒)») y del mismo color que el nombre. Pulsar el candado hace lo mismo que el de Octo (desbloquear).

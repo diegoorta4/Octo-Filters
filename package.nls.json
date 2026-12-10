@@ -3,6 +3,7 @@
   "command.aplicar": "Octo-Filters: apply in Octo",
   "command.quitar": "Octo-Filters: remove (restore Octo as it was)",
   "command.alternarFechasLinea": "Octo-Filters: show/hide line dates",
+  "command.alternarFechasLineaMenu": "Show/Hide Date",
   "activado": "Apply Octo-Filters in Octo. Changed with the commands «Octo-Filters: apply / remove».",
   "entornos": "Environments, in group order (development → test → production). Environments not listed here are shown in grey, at the end.",
   "entornos.name": "Environment code as Octo shows it (e.g. PRG).",

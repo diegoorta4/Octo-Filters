@@ -56,7 +56,8 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
   shown before it, like «Show dates» in RDi. New or changed lines not saved yet show today's date,
   highlighted. It needs [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi)
   connected to the same system; without it nothing is shown. Dates are read once, when the source
-  is opened, never after saving. Switch them on or off with **Octo-Filters: show/hide line dates**.
+  is opened, never after saving. Switch them on or off with **Octo-Filters: show/hide line dates**,
+  or with **Show/Hide Date** in the editor's right-click menu.
 - **Light or dark theme:** texts turn black or white to match Octo's real background.
 
 ### Task list (Work Management)
@@ -163,7 +164,8 @@ En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *
   - Las fechas se leen una vez, al abrir el fuente, y nunca después de guardar (una lectura en ese
     momento choca con el guardado de Octo).
   - En la comparación de Octo, solo el lado de la tarea lleva fechas.
-  - Se encienden y apagan con **Octo-Filters: mostrar/ocultar fechas de línea**.
+  - Se encienden y apagan con **Octo-Filters: mostrar/ocultar fechas de línea**, o con
+    **Mostrar/Ocultar Fecha** en el menú del botón derecho del editor.
 - **Tema claro u oscuro:** el texto de la barra y de las cabeceras se pone negro o blanco según el
   fondo real de Octo, y cambia solo si cambias de tema. El texto de los botones activos también se
   adapta al color de cada botón.

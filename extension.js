@@ -202,6 +202,25 @@ function activate(context) {
       vscode.window.showInformationMessage('Octo-Filters desactivado: Octo queda como estaba. Vuelve a abrir la tarea en Octo.');
     }),
     vscode.commands.registerCommand('octoFilters.addToBuildQueue', addEditorToBuildQueue),
+    // Same as «mostrar/ocultar fechas de línea», with a short title for the editor's right-click menu.
+    vscode.commands.registerCommand('octoFilters.alternarFechasLineaMenu', async () => {
+      const cfg = vscode.workspace.getConfiguration(SECTION);
+      const value = !cfg.get('fechasLinea', true);
+      log.appendLine('Line dates: ' + (value ? 'on' : 'off') + ' (right-click menu)');
+      await cfg.update('fechasLinea', value, vscode.ConfigurationTarget.Global);
+      vscode.window.setStatusBarMessage(value ? 'Octo-Filters: fechas de línea visibles' : 'Octo-Filters: fechas de línea ocultas', 3000);
+      // The dates are read through Code for IBM i: without a connection nothing is shown.
+      if (value) {
+        let conn;
+        try {
+          const c4i = vscode.extensions.getExtension('halcyontechltd.code-for-ibmi');
+          conn = c4i && c4i.isActive ? c4i.exports.instance.getConnection() : undefined;
+        } catch (e) { conn = undefined; }
+        if (!conn) {
+          vscode.window.showWarningMessage('Octo-Filters: para ver las fechas de línea hay que conectarse con Code for IBM i (icono IBM i de la barra lateral).');
+        }
+      }
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       // fechasLinea solo decora el editor: no hace falta volver a parchear Octo.
       if (!e.affectsConfiguration(SECTION) || e.affectsConfiguration(SECTION + '.activado') ||

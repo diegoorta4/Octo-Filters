@@ -51,6 +51,11 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
 - **Add to Build Queue from the editor:** right-click inside a source opened from an Octo task and
   choose «Add to Build Queue». Only that source is added. It needs one window reload after
   installing, and the source must be opened after that reload.
+- **Line dates:** in sources opened from an Octo task, the change date (SRCDAT) of each line is
+  shown before it, like «Show dates» in RDi. New or changed lines not saved yet show today's date,
+  highlighted. It needs [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi)
+  connected to the same system; without it nothing is shown. Dates are read once, when the source
+  is opened, never after saving. Switch them on or off with **Octo-Filters: show/hide line dates**.
 - **Light or dark theme:** texts turn black or white to match Octo's real background.
 
 ### Task list (Work Management)
@@ -147,6 +152,16 @@ En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *
   Octo → «Add to Build Queue». Añade solo ese fuente a la Build Queue de su tarea.
   - Tras instalar hay que recargar la ventana una vez, y abrir el fuente después de recargar.
   - Si no puede leer el objeto o la tarea del fuente, avisa y no añade nada (nunca la tarea entera).
+- **Fechas de línea:** en los fuentes abiertos desde una tarea de Octo, delante de cada línea sale su
+  fecha de modificación (SRCDAT), como «Mostrar fechas» en RDi.
+  - Las líneas nuevas o cambiadas sin guardar llevan la fecha de hoy, resaltada; al deshacer vuelve
+    la original.
+  - Necesita [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi)
+    conectado a la misma máquina. Sin él no se ve nada (y no hace falta para lo demás).
+  - Las fechas se leen una vez, al abrir el fuente, y nunca después de guardar (una lectura en ese
+    momento choca con el guardado de Octo).
+  - En la comparación de Octo, solo el lado de la tarea lleva fechas.
+  - Se encienden y apagan con **Octo-Filters: mostrar/ocultar fechas de línea**.
 - **Tema claro u oscuro:** el texto de la barra y de las cabeceras se pone negro o blanco según el
   fondo real de Octo, y cambia solo si cambias de tema. El texto de los botones activos también se
   adapta al color de cada botón.
@@ -224,6 +239,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |
 | `octoFilters.filtrosActivosPorDefecto` | Estado inicial de la casilla «Filtros y agrupación» |
 | `octoFilters.colorTexto` | Color del texto de la barra y de las cabeceras. `auto` (por defecto): negro con tema claro y blanco con tema oscuro. También admite un color fijo |
+| `octoFilters.fechasLinea` | Fechas de línea (SRCDAT) en los fuentes abiertos desde Octo (activado por defecto). Necesita Code for IBM i |
 
 Los valores «por defecto» solo cuentan la primera vez. Después manda lo que cada uno elija en la propia barra.
 
@@ -231,6 +247,7 @@ Los valores «por defecto» solo cuentan la primera vez. Después manda lo que c
 
 - **Octo-Filters: aplicar colores en Octo**
 - **Octo-Filters: quitar (dejar Octo como estaba)**
+- **Octo-Filters: mostrar/ocultar fechas de línea**
 
 Al desinstalar la extensión, Octo también queda como estaba.
 
@@ -252,6 +269,9 @@ Solo si se pone `tareasPorPagina` distinto de 0, cambia además un único númer
 (`dist/octo-app/main*.js`: `recordsPerPage=50` pasa a `recordsPerPage=/*OCTO-FILTERS:50*/N`),
 dejando el valor original anotado para poder deshacerlo. Con 0 (por defecto) el código de Octo no
 se toca. No toca nada en el IBM i.
+
+Las fechas de línea no tocan Octo: se pintan como decoración del editor. Las lee la conexión de
+Code for IBM i, solo en lectura (`OVRDBF` + `SELECT` de SRCDAT y SRCDTA del miembro).
 
 Es un apaño temporal, a la espera de que Remain Software incluya esta función en Octo.
 El registro de lo que hace está en **Ver → Salida → Octo-Filters**.

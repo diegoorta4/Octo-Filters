@@ -2,7 +2,7 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.17.1",
+  "version": "1.18.0",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",
@@ -43,6 +43,10 @@
         "command": "octoFilters.addToBuildQueue",
         "title": "Add to Build Queue",
         "category": "Octo-Filters"
+      },
+      {
+        "command": "octoFilters.alternarFechasLinea",
+        "title": "%command.alternarFechasLinea%"
       }
     ],
     "menus": {
@@ -178,6 +182,11 @@
           "type": "boolean",
           "default": true,
           "description": "%filtrosActivosPorDefecto%"
+        },
+        "octoFilters.fechasLinea": {
+          "type": "boolean",
+          "default": true,
+          "description": "%fechasLinea%"
         }
       }
     }

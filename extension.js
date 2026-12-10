@@ -3,6 +3,7 @@ const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const patcher = require('./patcher');
+const { activateLineDates } = require('./lineDates');
 
 const OCTO_ID = 'remainsoftware.octo-tdoms';
 const SECTION = 'octoFilters';
@@ -202,7 +203,9 @@ function activate(context) {
     }),
     vscode.commands.registerCommand('octoFilters.addToBuildQueue', addEditorToBuildQueue),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (!e.affectsConfiguration(SECTION) || e.affectsConfiguration(SECTION + '.activado')) { return; }
+      // fechasLinea solo decora el editor: no hace falta volver a parchear Octo.
+      if (!e.affectsConfiguration(SECTION) || e.affectsConfiguration(SECTION + '.activado') ||
+          e.affectsConfiguration(SECTION + '.fechasLinea')) { return; }
       if (settings().enabled) { applyAll({ silent: true }); }
     }),
     // Octo instalado o actualizado mientras VS Code está abierto.
@@ -212,6 +215,15 @@ function activate(context) {
   );
 
   if (settings().enabled) { applyAll({ silent: true }); }
+
+  // Fechas de línea (SRCDAT) en los fuentes abiertos desde Octo. Va aparte de «activado»:
+  // no parchea Octo, solo decora el editor, y lee las fechas con Code for IBM i.
+  activateLineDates(context, {
+    section: SECTION,
+    setting: 'fechasLinea',
+    command: 'octoFilters.alternarFechasLinea',
+    log: (msg) => log.appendLine('Line dates: ' + msg)
+  });
 }
 
 function deactivate() { /* el parche se mantiene; se quita con el comando o al desinstalar */ }

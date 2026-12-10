@@ -2,6 +2,7 @@
   "description": "Colours, filters and groups the sources of Octo tasks (Remain Software TD/OMS) by environment (PRG / TEST / TESTC / TMP) and by type (screens, programs, files...), and sorts and filters the task list by application. Unofficial extension.",
   "command.aplicar": "Octo-Filters: apply in Octo",
   "command.quitar": "Octo-Filters: remove (restore Octo as it was)",
+  "command.alternarFechasLinea": "Octo-Filters: show/hide line dates",
   "activado": "Apply Octo-Filters in Octo. Changed with the commands «Octo-Filters: apply / remove».",
   "entornos": "Environments, in group order (development → test → production). Environments not listed here are shown in grey, at the end.",
   "entornos.name": "Environment code as Octo shows it (e.g. PRG).",
@@ -29,5 +30,6 @@
   "botonesGrupo": "«Checkout», «Promote», «Move» and «Add to Build Queue» buttons on the group headers of the Solutions tab: they act on the ticked sources of that group or, if none is ticked, on the whole group, using Octo's multi-select. All three ask for a second click to confirm; Checkout and Promote then open Octo's Transfer wizard. Also an «Add to Build Queue» icon after Octo's icons on each PRG source's line, for that source only, with one click.",
   "fuentesEnUnaLinea": "Solutions tab: each source on a single line (name followed by its library / Location). Environment, Status and Type are hidden, since the group headers already show them.",
   "colorear": "Colour each source by its environment (side bar, background and environment value).",
-  "filtrosActivosPorDefecto": "Initial state of the «Filtros y agrupación» (filters and grouping) checkbox. Unticked, the list looks exactly as Octo shows it. Afterwards each user's choice in the bar is remembered."
+  "filtrosActivosPorDefecto": "Initial state of the «Filtros y agrupación» (filters and grouping) checkbox. Unticked, the list looks exactly as Octo shows it. Afterwards each user's choice in the bar is remembered.",
+  "fechasLinea": "Show the change date (SRCDAT) before each line of the sources opened from Octo. Requires Code for IBM i connected to the same system."
 }

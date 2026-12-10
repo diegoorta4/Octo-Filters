@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.19.5
+
+- Tarea que se queda sin fuentes (por ejemplo, tras un Disconnect): desaparecen la barra y las cabeceras de grupo que se quedaban vacías en Solutions.
+
+## 1.19.4
+
+- El diálogo **Disconnect Solutions** queda como lo dibuja Octo, sin barra de filtros ni grupos: con ellos desaparecían las opciones «Disconnect Only / Delete Object and Source from disk».
+
 ## 1.19.3
 
 - Fechas de línea sin conexión: si Code for IBM i no está conectado, al encenderlas avisa de que hay que conectarse, y la Salida lo dice (antes no se veía nada y no decía por qué).

@@ -1469,6 +1469,12 @@
       if (!items.length) { return; }                // also with one source: groups show its environment and type
       layout(SOL, container, items, 'card', 0, null);
     });
+    // A task left without sources (e.g. after Disconnect): our bar and group headers of a solutions
+    // list that no longer has cards would stay behind, empty. Remove them.
+    Array.prototype.forEach.call(document.querySelectorAll('[id^="solutionsContainer"] div.oeg-bar, [id^="solutionsContainer"] div.oeg-group'), function (el) {
+      var c = el.parentElement;
+      if (c && !lists.has(c) && !c.querySelector(CARD_SELECTOR)) { el.remove(); }
+    });
   }
 
   /**
@@ -1565,6 +1571,30 @@
   }
 
   // ---- B) Tables with an "Environment" column -----------------------------
+  /**
+   * Tables left exactly as Octo draws them: those of dialogs where our bar and groups get in the way
+   * (in «Disconnect Solutions» Octo shows «Disconnect Only / Delete Object and Source» only with
+   * its own table). Found through the dialog title: the tables near it (a few levels up).
+   */
+  var UNTOUCHED_TITLES = ['Disconnect Solutions'];
+  function untouchedTables() {
+    var out = [];
+    if (!document.evaluate) { return out; }
+    UNTOUCHED_TITLES.forEach(function (title) {
+      var res = document.evaluate('//*[normalize-space(text())="' + title + '"]', document.body, null,
+                                  XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+      for (var i = 0; i < res.snapshotLength; i++) {
+        var box = res.snapshotItem(i);
+        for (var up = 0; up < 8 && box && box !== document.body; up++) {
+          var ts = box.querySelectorAll('table');
+          if (ts.length) { Array.prototype.push.apply(out, ts); break; }
+          box = box.parentElement;
+        }
+      }
+    });
+    return out;
+  }
+
   function processTable(table) {
     var ths = table.querySelectorAll('thead th');
     var col = { environment: -1, type: -1, attribute: -1 };
@@ -1683,7 +1713,9 @@
       try { processCards(); } catch (e) { console.warn('[octo-env] cards', e); }
       try { clearOldTicks(); } catch (e) { console.warn('[octo-env] ticks', e); }
       try { processTasks(); } catch (e) { console.warn('[octo-env] tasks', e); }
+      var skip = untouchedTables();
       Array.prototype.forEach.call(document.querySelectorAll('table'), function (t) {
+        if (skip.indexOf(t) >= 0) { return; }
         try { processTable(t); } catch (e) { console.warn('[octo-env] table', e); }
       });
       try { applyTheme(); } catch (e) { console.warn('[octo-env] theme', e); }

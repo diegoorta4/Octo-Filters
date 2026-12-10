@@ -258,6 +258,10 @@
     '.oeg-details-off{display:none !important;}',
     '.oeg-loc{margin-left:8px;margin-right:6px;white-space:nowrap;}',
     '.oeg-loc-up .oeg-loc{display:none !important;}',
+    // locked source: status and padlock on the name line
+    '.oeg-lock{margin-left:6px;margin-right:6px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;}',
+    '.oeg-lock-btn{cursor:pointer;}',
+    '.oeg-lock-btn:hover,.oeg-lock-btn:hover *{color:#e806f0 !important;}',
     '.oeg-gloc{margin-left:10px;font-weight:normal;opacity:.85;white-space:nowrap;}',
     // environment value
     '.oeg-envval{color:var(--oeg-c) !important;font-weight:700 !important;}',
@@ -1223,6 +1227,83 @@
    * and shows the library (Location value) right after the source name. Found through the labels,
    * not through Octo's layout classes.
    */
+  /**
+   * A locked source (Status *LOCK...) keeps its status and Octo's padlock visible on the name line,
+   * since the details line is hidden. Our padlock is a copy: a click on it clicks Octo's (unlock).
+   */
+  // «lock» as a word (fa-lock, padlock, unlock, lock.svg), not inside «block» / «d-inline-block».
+  var LOCK_RE = /(^|[^a-z]|pad|un)lock/;
+  function lockBadge(card, details, a) {
+    var badge = card.querySelector('.oeg-lock');
+    var stVal = labelValue(details, ['status:']);
+    var st = stVal ? norm(stVal.textContent) : '';
+    if (!/LOCK/i.test(st)) { if (badge) { badge.remove(); } return; }
+    // Octo's padlock: an icon / image / button with «lock» in it, near the status.
+    var pad = null;
+    Array.prototype.some.call(details.querySelectorAll('i, svg, img, button, span'), function (e) {
+      var k = String((e.getAttribute && (e.getAttribute('class') || '')) + ' ' + (e.getAttribute('data-icon') || '') + ' ' +
+                     (e.getAttribute('src') || '') + ' ' + (e.getAttribute('title') || '')).toLowerCase();
+      if (LOCK_RE.test(k) && e !== stVal) { pad = e; return true; }
+      return false;
+    });
+    if (!pad && stVal) {                               // no hint in its classes: what follows the status value
+      var nx = stVal.nextElementSibling;
+      if (nx && String(nx.tagName).toLowerCase() !== 'strong') { pad = nx; }
+    }
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'oeg-lock';
+      ['pointerdown', 'mousedown', 'mouseup', 'dblclick'].forEach(function (t) {
+        badge.addEventListener(t, function (ev) { ev.stopPropagation(); });
+      });
+    }
+    var key = st + '|' + (pad ? pad.outerHTML : '');
+    if (badge.dataset.oegKey !== key) {
+      badge.dataset.oegKey = key;
+      badge.textContent = '';
+      var txt = document.createElement('span');
+      txt.className = 'oeg-lock-st';
+      txt.textContent = '(' + st;
+      badge.appendChild(txt);
+      if (pad) {
+        var copy = pad.cloneNode(true);
+        if (copy.removeAttribute) { copy.removeAttribute('id'); }
+        var btn = document.createElement('span');
+        btn.className = 'oeg-lock-btn';
+        btn.title = pad.getAttribute('title') || 'Desbloquear';
+        btn.appendChild(copy);
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation(); ev.preventDefault();
+          // Octo's own padlock (looked up again: Angular may have redrawn it).
+          var d = card.querySelector('.oeg-details-off') || details;
+          var target = null;
+          Array.prototype.some.call(d.querySelectorAll('i, svg, img, button, span'), function (e) {
+            var k = String((e.getAttribute('class') || '') + ' ' + (e.getAttribute('data-icon') || '') + ' ' +
+                           (e.getAttribute('src') || '') + ' ' + (e.getAttribute('title') || '')).toLowerCase();
+            if (LOCK_RE.test(k)) { target = e; return true; }
+            return false;
+          });
+          target = target || pad;
+          var clickable = target.closest('button, a, [role=button]') || target;
+          if (clickable.click) { clickable.click(); }
+          else { clickable.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); }
+        });
+        badge.appendChild(btn);
+      }
+      var close = document.createElement('span');
+      close.textContent = ')';
+      badge.appendChild(close);
+    }
+    // Same colour and size as the source name (like the Location).
+    var nameEl = a.querySelector('span') || a;
+    var cs = window.getComputedStyle ? getComputedStyle(nameEl) : null;
+    var col = (cs && cs.color) || a.style.color || '';
+    if (col && badge.style.color !== col) { badge.style.color = col; }
+    if (cs && cs.fontSize && badge.style.fontSize !== cs.fontSize) { badge.style.fontSize = cs.fontSize; }
+    var after = card.querySelector(':scope .oeg-loc') || a;
+    if (after.nextSibling !== badge) { after.parentNode.insertBefore(badge, after.nextSibling); }
+  }
+
   function compactCard(card, on) {
     var a = card.querySelector('a');
     var envVal = labelValue(card, CARD_ENV_LABELS);
@@ -1231,11 +1312,13 @@
     var details = a && envLbl ? topWithout(card, envLbl, a) : null;
     if (!on || !details || details.contains(a)) {
       if (loc) { loc.remove(); }
+      var lk = card.querySelector('.oeg-lock'); if (lk) { lk.remove(); }
       if (a && a.dataset.oegInline) { a.style.removeProperty('display'); a.style.removeProperty('width'); delete a.dataset.oegInline; }
       Array.prototype.forEach.call(card.querySelectorAll('.oeg-details-off'), function (e) { e.classList.remove('oeg-details-off'); });
       return;
     }
     if (!details.classList.contains('oeg-details-off')) { details.classList.add('oeg-details-off'); }
+    lockBadge(card, details, a);
     var locVal = labelValue(card, ['location:']);
     var lib = locVal ? norm(locVal.textContent) : '';
     if (!lib) { if (loc) { loc.remove(); } return; }
@@ -1243,6 +1326,8 @@
     if (!loc) { loc = document.createElement('span'); loc.className = 'oeg-loc'; loc.title = 'Location'; }
     if (loc.textContent !== text) { loc.textContent = text; }
     if (a.nextSibling !== loc) { a.parentNode.insertBefore(loc, a.nextSibling); }
+    var lkb = card.querySelector('.oeg-lock');
+    if (lkb && loc.nextSibling !== lkb) { loc.parentNode.insertBefore(lkb, loc.nextSibling); }
     // Same colour as the source name (Octo sets it on the link, and it changes with the theme).
     var nameEl = a.querySelector('span') || a;
     var cs = window.getComputedStyle ? getComputedStyle(nameEl) : null;
@@ -1279,7 +1364,7 @@
       var p = ic.parentElement;
       if (p && String(p.tagName).toLowerCase() === 'svg') { return; }            // nested svg
       // Not: hidden details, Octo's «...» actions menu (shown on hover, at the far right).
-      if (ic.closest('.oeg-details-off') || ic.closest('[class*="task-components-menu-fade"]') ||
+      if (ic.closest('.oeg-details-off') || ic.closest('.oeg-lock') || ic.closest('[class*="task-components-menu-fade"]') ||
           ic.closest('.dropdown-toggle') || /ellipsis/.test(String(ic.getAttribute && ic.getAttribute('class')))) { return; }
       var right = n;                                  // not laid out (tests): document order
       if (ic.getBoundingClientRect) {

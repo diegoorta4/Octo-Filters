@@ -47,6 +47,7 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
 - **Hide duplicates (tables such as Components):** a box next to «Filtros y agrupación». With Octo's
   «Merge Related Applications» on, a row can be listed twice; ticked, rows equal in every column are
   shown once (the number shows how many are repeated). It is remembered.
+- **Locked sources:** the status (*LOCK…) and Octo's padlock stay on the name line; clicking the padlock unlocks, as in Octo.
 - **Location on the type header:** when every source of a group is in the same library, it is shown once on the header instead of on each source.
 - **Add to Build Queue from the editor:** right-click inside a source opened from an Octo task and
   choose «Add to Build Queue». Only that source is added. It needs one window reload after
@@ -147,6 +148,7 @@ En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *
   - Marcada, de las filas iguales en todas las columnas se ve solo la primera; las demás se ocultan y
     no cuentan en grupos ni filtros. Entre paréntesis, cuántas hay repetidas.
   - Se recuerda, y funciona también con «Filtros y agrupación» desmarcado.
+- **Fuentes bloqueados:** el estado (*LOCK…) y el candado de Octo se ven en la línea del nombre; pulsar el candado desbloquea, igual que en Octo.
 - **Location en la cabecera del tipo:** si todos los fuentes de un grupo están en la misma biblioteca, se ve una vez en la cabecera («(Location: DORMOD)») y no en cada fuente. Con bibliotecas distintas, cada fuente lleva la suya.
 - **Add to Build Queue desde el editor:** clic derecho dentro de un fuente abierto desde una tarea de
   Octo → «Add to Build Queue». Añade solo ese fuente a la Build Queue de su tarea.

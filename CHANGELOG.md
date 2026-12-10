@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.19.0
+
+- **Fuentes bloqueados:** con la tarjeta compacta, el estado y el candado de Octo se ven en la línea del nombre, entre paréntesis («(*LOCK 🔒)») y del mismo color que el nombre. Pulsar el candado hace lo mismo que el de Octo (desbloquear).
+
 ## 1.18.0
 
 - **Fechas de línea** en los fuentes abiertos desde una tarea de Octo: delante de cada línea, su fecha de modificación (SRCDAT), como «Mostrar fechas» en RDi. Las líneas nuevas o cambiadas sin guardar llevan la fecha de hoy, resaltada.

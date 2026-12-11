@@ -269,6 +269,9 @@
     'body.oeg-light .oeg-envval{color:color-mix(in srgb,var(--oeg-c) 70%,#000) !important;}',
     '.oeg-hidden{display:none !important;}',
     '.oeg-dup{display:none !important;}',                 // repeated table row («Ocultar duplicados»)
+    '.oeg-bq-th{cursor:pointer;user-select:none;white-space:nowrap;}',   // Build Queue: sortable headers
+    '.oeg-bq-th:hover{text-decoration:underline;}',
+    '.oeg-bq-ind{margin-left:4px;font-size:9px;opacity:.85;}',
     '.oeg-dedupe{margin-left:14px;}',
     // group headers
     '.oeg-group{cursor:pointer;user-select:none;font-weight:600;font-size:12px;color:' + FG + ' !important;}',
@@ -1643,6 +1646,153 @@
     layout(SOL, tbody, items, 'row', ths.length || items[0].el.cells.length, bar);
   }
 
+  // ---- Build Queue: sort by clicking a column header -------------------------
+  // Tables with Status, Order, Object... and Job columns (Octo's Build Queue). Each click on a
+  // header: first direction → the other one → Octo's own order again. Status and Date/Time start
+  // with what is running / newest on top. Remembered between windows.
+  var BQ_SORT = CFG.buildQueueSort !== false;
+  var BQ_KEY = 'octoBqSort.v1';
+  var BQ_COLS = ['status', 'order', 'object', 'location', 'type', 'attribute', 'date', 'time', 'job'];
+  var BQ_DESC_FIRST = { status: 1, date: 1, time: 1 };
+  // Status icon (Octo's getImage) → rank: higher = more «alive» (running first when descending).
+  var BQ_STATUS = [
+    ['fa-person-running', 6],         // *RUN
+    ['fa-pause', 5],                  // *SUBM
+    ['fa-hourglass', 4],              // *OPEN
+    ['fa-lock', 3],                   // *HOLD
+    ['fa-triangle-exclamation', 2],   // unknown status
+    ['fa-xmark', 1],                  // *COMP with error / *TERM
+    ['fa-check', 0]                   // *COMP *NORM
+  ];
+  var bqSort = (function () {
+    var s = readState(BQ_KEY);
+    return s && BQ_COLS.indexOf(s.col) >= 0 && (s.dir === 1 || s.dir === -1) ? { col: s.col, dir: s.dir } : { col: '', dir: 0 };
+  })();
+
+  // Date as Octo writes it (Intl.DateTimeFormat of the webview): the order of day, month and
+  // year comes from that same format.
+  var BQ_DATE_ORDER = (function () {
+    try {
+      return new Intl.DateTimeFormat().formatToParts(new Date(2001, 10, 22))
+        .filter(function (p) { return p.type === 'year' || p.type === 'month' || p.type === 'day'; })
+        .map(function (p) { return p.type; });
+    } catch (e) { return ['month', 'day', 'year']; }
+  })();
+
+  function bqDateTime(dateText, timeText) {
+    var n = (dateText.match(/\d+/g) || []);
+    if (n.length < 3 || BQ_DATE_ORDER.length !== 3) { return -1; }
+    var d = {};
+    BQ_DATE_ORDER.forEach(function (k, i) { d[k] = +n[i]; });
+    if (d.year < 100) { d.year += 2000; }
+    var t = (timeText.match(/\d+/g) || []).map(Number);
+    return ((d.year * 100 + d.month) * 100 + d.day) * 1e6 + ((t[0] || 0) * 100 + (t[1] || 0)) * 100 + (t[2] || 0);
+  }
+
+  function bqStatus(td) {
+    var i = td && td.querySelector('i');
+    var cl = i ? ' ' + i.className + ' ' : '';
+    for (var k = 0; k < BQ_STATUS.length; k++) {
+      if (cl.indexOf(' ' + BQ_STATUS[k][0] + ' ') >= 0) { return BQ_STATUS[k][1]; }
+    }
+    return -1;
+  }
+
+  function bqHeaderText(th) {
+    return norm(Array.prototype.filter.call(th.childNodes, function (n) {
+      return !(n.nodeType === 1 && n.classList.contains('oeg-bq-ind'));
+    }).map(function (n) { return n.textContent; }).join('')).toLowerCase();
+  }
+
+  function processBuildQueue(table) {
+    var ths = table.tHead ? table.tHead.querySelectorAll('th') : [];
+    var col = {};
+    for (var i = 0; i < ths.length; i++) {
+      var h = ths[i].dataset.oegBqCol || bqHeaderText(ths[i]);
+      if (BQ_COLS.indexOf(h) >= 0 && col[h] === undefined) { col[h] = i; }
+    }
+    if (col.status === undefined || col.order === undefined || col.object === undefined || col.job === undefined) { return; }
+    var tbody = table.tBodies[0];
+    if (!tbody) { return; }
+    table.dataset.oegBq = '1';
+
+    // Clickable headers with ▲ / ▼ on the sorted one.
+    Object.keys(col).forEach(function (k) {
+      var th = ths[col[k]];
+      if (th.dataset.oegBqCol !== k) {
+        th.dataset.oegBqCol = k;
+        th.classList.add('oeg-bq-th');
+        th.title = 'Ordenar por ' + norm(th.textContent) + ' (otro clic: al revés; otro: orden de Octo)';
+        th.addEventListener('click', function () {
+          if (bqSort.col !== k) { bqSort = { col: k, dir: BQ_DESC_FIRST[k] ? -1 : 1 }; }
+          else if (bqSort.dir === (BQ_DESC_FIRST[k] ? -1 : 1)) { bqSort.dir = -bqSort.dir; }
+          else { bqSort = { col: '', dir: 0 }; }
+          try { localStorage.setItem(BQ_KEY, JSON.stringify(bqSort)); } catch (e) { /* sin persistencia */ }
+          schedule(true);
+        });
+      }
+      var ind = th.querySelector('.oeg-bq-ind');
+      var mark = bqSort.col === k ? (bqSort.dir > 0 ? '▲' : '▼') : '';
+      if (mark && !ind) { ind = document.createElement('span'); ind.className = 'oeg-bq-ind'; th.appendChild(ind); }
+      if (ind && ind.textContent !== mark) { ind.textContent = mark; }
+      if (ind && !mark) { ind.remove(); }
+    });
+
+    var rows = Array.prototype.filter.call(tbody.children, function (tr) {
+      return tr.tagName === 'TR' && tr.cells.length >= ths.length && tr.cells.length > col.job;
+    });
+    if (rows.length < 2) { return; }
+    // Octo's order: position of each row the first time it is seen (new rows go after the known ones).
+    var seen = rows.filter(function (tr) { return tr.dataset.oegBqPos !== undefined; }).length;
+    var next = seen ? Math.max.apply(null, rows.map(function (tr) { return +tr.dataset.oegBqPos || 0; })) + 1 : 0;
+    rows.forEach(function (tr, i) { if (tr.dataset.oegBqPos === undefined) { tr.dataset.oegBqPos = String(seen ? next++ : i); } });
+
+    var key = bqSort.col, dir = bqSort.dir;
+    if (!key || col[key] === undefined) {
+      if (!seen) { return; }   // nothing moved yet: the DOM is already in Octo's order
+      key = ''; dir = 1;
+    }
+    function text(tr, k) { return col[k] === undefined || !tr.cells[col[k]] ? '' : norm(tr.cells[col[k]].textContent); }
+    var items = rows.map(function (tr) {
+      var it = { tr: tr, pos: +tr.dataset.oegBqPos, dt: bqDateTime(text(tr, 'date'), text(tr, 'time')) };
+      if (key === 'status') { it.v = bqStatus(tr.cells[col.status]); }
+      else if (key === 'order') { it.v = parseFloat(text(tr, 'order').replace(/[^\d.-]/g, '')) || 0; }
+      else if (key === 'date' || key === 'time') { it.v = it.dt; }
+      else if (key) { it.v = text(tr, key); }
+      return it;
+    });
+    items.sort(function (a, b) {
+      if (key) {
+        var c = typeof a.v === 'string' ? a.v.localeCompare(b.v, undefined, { numeric: true, sensitivity: 'base' }) : a.v - b.v;
+        if (c) { return c * dir; }
+        if (key === 'status' && a.dt !== b.dt) { return (a.dt - b.dt) * dir; }   // same status: newest first
+      }
+      return a.pos - b.pos;
+    });
+
+    // Only move rows that are out of place.
+    var ref = rows[rows.length - 1].nextSibling;
+    for (var j = items.length - 1; j >= 0; j--) {
+      var tr = items[j].tr;
+      if (tr.nextSibling !== ref) { tbody.insertBefore(tr, ref); }
+      ref = tr;
+    }
+  }
+
+  /**
+   * Sorts the Build Queue right away, inside the MutationObserver callback (before the browser
+   * paints). While something is pending, Octo repaints the table every few seconds in its own
+   * order; waiting for the debounced run() showed that order for a moment (rows «dancing»).
+   * Idempotent: once sorted it moves nothing, so its own moves end the loop.
+   */
+  function sortBuildQueuesNow() {
+    if (!BQ_SORT) { return; }
+    var ts = document.getElementsByTagName('table');
+    for (var i = 0; i < ts.length; i++) {
+      try { processBuildQueue(ts[i]); } catch (e) { console.warn('[octo-env] build queue', e); }
+    }
+  }
+
   // ---- Light / dark theme ---------------------------------------------------
   function parseColor(s) {
     var m;
@@ -1717,6 +1867,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('table'), function (t) {
         if (skip.indexOf(t) >= 0) { return; }
         try { processTable(t); } catch (e) { console.warn('[octo-env] table', e); }
+        if (BQ_SORT) { try { processBuildQueue(t); } catch (e) { console.warn('[octo-env] build queue', e); } }
       });
       try { applyTheme(); } catch (e) { console.warn('[octo-env] theme', e); }
       document.body.classList.toggle('oeg-all-loaded', !!window.__octoLoadedAll);
@@ -1732,11 +1883,21 @@
   }
 
   function start() {
-    observer = new MutationObserver(function () { if (!busy) { schedule(false); } });
+    observer = new MutationObserver(function () { if (!busy) { sortBuildQueuesNow(); schedule(false); } });
     observer.observe(document.body, OBS);
     // VS Code switches the body class (vscode-light / vscode-dark) when the theme changes.
     new MutationObserver(function () { schedule(false); })
       .observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    // Build Queue sorted: a row changes status only through its icon's class.
+    if (BQ_SORT) {
+      new MutationObserver(function (muts) {
+        if (busy || !bqSort.col) { return; }
+        for (var i = 0; i < muts.length; i++) {
+          var t = muts[i].target;
+          if (t.tagName === 'I' && t.closest && t.closest('table[data-oeg-bq]')) { sortBuildQueuesNow(); return; }
+        }
+      }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    }
     schedule(true);
   }
 

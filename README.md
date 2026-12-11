@@ -83,6 +83,17 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
 - On start, Octo's own *Programmer* dropdown is set to **Current**; ticking programmers sets it to
   **All**, and clearing the filter sets it back to **Current**.
 
+### Build Queue
+
+- **Sort by any column:** click a column header (Status, Order, Object, Location, Type, Attribute,
+  Date, Time, Job). Another click reverses the order, and another goes back to Octo's order. The
+  sorted column shows ▲ or ▼.
+- **Status** puts what is running on top (running, submitted, open, held, warning, error and, last,
+  finished OK), newest first within each status. **Date** and **Time** sort by date and time
+  together, newest first.
+- A row that changes status is moved to its place by itself. The chosen order is remembered. Only
+  the rows Octo has loaded (the page shown) are sorted.
+
 ### Settings
 
 `File → Preferences → Settings`, search for **Octo-Filters**. Environments, type categories,
@@ -224,6 +235,17 @@ Encima de la lista de tareas aparece otra barra:
   - Al quitar el filtro (o desmarcar el último), el de Octo vuelve a **Current**.
 - Si no hay tareas que mostrar, la barra sigue funcionando y lo avisa.
 
+### Build Queue
+
+- **Ordenar por cualquier columna:** pinchando en su cabecera (Status, Order, Object, Location,
+  Type, Attribute, Date, Time, Job). Otro clic invierte el orden y otro vuelve al orden de Octo. La
+  columna ordenada lleva ▲ o ▼.
+- **Status** pone arriba lo que está en marcha (en ejecución, enviado, abierto, retenido, con aviso,
+  con error y, al final, terminado bien) y, dentro de cada estado, lo más reciente primero.
+  **Date** y **Time** ordenan por fecha y hora juntas, lo más reciente primero.
+- Si una fila cambia de estado, se recoloca sola. El orden elegido se recuerda. Se ordenan las filas
+  que Octo tiene cargadas (la página que se ve).
+
 ### Tipos
 
 El tipo se obtiene de la columna *Type* de Octo (`*PGM.RPGLE`, `*FILE.DSPF`...).
@@ -260,6 +282,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.tareasCargarTodas` | Con programadores marcados, cargar todas las páginas y mostrar solo sus tareas en una sola lista (activado por defecto) |
 | `octoFilters.tareasPorPagina` | Tareas que Octo pide de una vez en la lista de tareas. Experimental. 0 (por defecto) = como Octo, 50 por página. El servidor rechazó 200, 999 y 1000: si pruebas otro valor y la lista sale vacía, vuelve a 0 |
 | `octoFilters.botonesGrupo` | Botones Checkout, Promote, Move y Add to Build Queue en las cabeceras de grupo de Solutions, e icono de Add to Build Queue en cada fuente (activado por defecto) |
+| `octoFilters.ordenarBuildQueue` | Build Queue: ordenar pinchando en la cabecera de las columnas (activado por defecto) |
 | `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |
 | `octoFilters.filtrosActivosPorDefecto` | Estado inicial de la casilla «Filtros y agrupación» |

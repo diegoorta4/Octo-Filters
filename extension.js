@@ -29,7 +29,8 @@ function settings() {
       tasksPageSize: c.get('tareasPorPagina', 0),
       tasksLoadAll: c.get('tareasCargarTodas', true),
       groupTransfer: c.get('botonesGrupo', true),
-      compactCards: c.get('fuentesEnUnaLinea', true)
+      compactCards: c.get('fuentesEnUnaLinea', true),
+      buildQueueSort: c.get('ordenarBuildQueue', true)
     }
   };
 }

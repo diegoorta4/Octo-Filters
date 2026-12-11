@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.21.0
+
+- **Build Queue ordenable por columnas:** pinchando en la cabecera de cualquier columna (Status, Order, Object, Location, Type, Attribute, Date, Time, Job) se ordena por ella; otro clic invierte el orden y otro vuelve al orden de Octo. La columna ordenada lleva ▲ o ▼.
+- **Status** empieza con lo que está en marcha arriba (en ejecución, enviado, abierto, retenido, con aviso, con error y, al final, terminado bien) y, dentro de cada estado, lo más reciente primero. **Date** y **Time** ordenan por fecha y hora juntas, lo más reciente primero.
+- Si una fila cambia de estado mientras está ordenada por Status, se recoloca sola. El orden elegido se recuerda. Ordena las filas que Octo tiene cargadas (la página que se ve).
+- Se puede desactivar con el ajuste `ordenarBuildQueue`.
+
 ## 1.20.0
 
 - **Buscar por fecha** en los fuentes abiertos desde Octo, como F14 «Opciones de búsqueda» → «Buscar por fecha» del editor 5250: menor que, igual a, mayor que o entre dos fechas. Las líneas que cumplen se resaltan, y se marcan en la barra de desplazamiento.

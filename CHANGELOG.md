@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.19.6
+
+- Las imágenes del README se ven también en el Marketplace (enlazadas desde GitHub), y la ficha enlaza al repositorio.
+
 ## 1.19.5
 
 - Tarea que se queda sin fuentes (por ejemplo, tras un Disconnect): desaparecen la barra y las cabeceras de grupo que se quedaban vacías en Solutions.

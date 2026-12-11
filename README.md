@@ -5,7 +5,7 @@
 > Unofficial extension: not made or endorsed by Remain Software.
 > Extensión no oficial: no es de Remain Software ni está respaldada por ellos.
 
-![Solutions tab grouped by environment and exact type](images/solutions.png)
+![Solutions tab grouped by environment and exact type](https://raw.githubusercontent.com/diegoorta4/Octo-Filters/main/images/solutions.png)
 
 ---
 
@@ -62,7 +62,7 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
 
 ### Task list (Work Management)
 
-![Task list grouped by programmer](images/tasks.png)
+![Task list grouped by programmer](https://raw.githubusercontent.com/diegoorta4/Octo-Filters/main/images/tasks.png)
 
 - **☑ Ordenar y filtrar** (sort and filter): sorts tasks by application; unticked, the list looks as
   Octo shows it.

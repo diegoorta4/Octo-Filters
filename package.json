@@ -2,10 +2,14 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.19.5",
+  "version": "1.19.6",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/diegoorta4/Octo-Filters"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },

@@ -15,6 +15,10 @@
  *   3. Matches member lines to editor lines (line diff): matching lines keep
  *      their date; new or changed lines get today's date.
  *   4. Shows the date before each line ("before" decoration).
+ *   5. Search by date, like F14 «Search options» in the 5250 source editor:
+ *      lines changed before, on, after or between dates are highlighted, and
+ *      commands go to the next / previous one or list them all. It works on
+ *      the dates already in memory: it never reads the member.
  * The member is read only when a source is first shown (or after Code for
  * IBM i connects), never after saving: Octo writes the member asynchronously
  * on its server, and a read at that moment can lock it and make the save fail.
@@ -51,6 +55,72 @@ const isSpanish = (vscode.env.language || '').toLowerCase().startsWith('es');
 const TEXT = isSpanish
   ? { changed: 'Línea modificada el', unsaved: 'Línea nueva o modificada (sin guardar)', on: 'Fechas de línea activadas', off: 'Fechas de línea desactivadas' }
   : { changed: 'Line changed on', unsaved: 'New or changed line (unsaved)', on: 'Line dates on', off: 'Line dates off' };
+
+/** Texts of the search by date (like F14 «Search options» in the 5250 source editor). */
+const SEARCH = isSpanish
+  ? {
+      title: 'Buscar por fecha',
+      compare: 'Comparar',
+      lt: 'Menor que', eq: 'Igual a', gt: 'Mayor que', between: 'Entre',
+      ltDetail: 'Líneas modificadas antes de la fecha',
+      eqDetail: 'Líneas modificadas ese día',
+      gtDetail: 'Líneas modificadas después de la fecha',
+      betweenDetail: 'Líneas modificadas entre dos fechas (incluidas)',
+      date: 'Fecha', from: 'Desde (incluida)', to: 'Hasta (incluida)',
+      datePrompt: 'AA/MM/DD (como en el 5250), AAAA/MM/DD o AAMMDD (como en el margen)',
+      badDate: 'Fecha no válida: AA/MM/DD, AAAA/MM/DD o AAMMDD',
+      badRange: 'La fecha «hasta» es anterior a «desde»',
+      readsAs: 'Se entiende:',
+      onlyOcto: 'La búsqueda por fecha es para los fuentes abiertos desde Octo.',
+      datesOff: 'Las fechas de línea están ocultas.',
+      showDates: 'Mostrar fechas',
+      loading: 'Aún se están leyendo las fechas de este fuente. Prueba en un momento.',
+      noDates: 'Este fuente no tiene fechas de línea. ¿Está Code for IBM i conectado a la misma máquina?',
+      none: (c) => `Ninguna línea cumple: ${c}.`,
+      wrapTop: 'Búsqueda por fecha: continúa desde el principio',
+      wrapBottom: 'Búsqueda por fecha: continúa desde el final',
+      line: 'línea',
+      lines: (n) => `${n} ${n === 1 ? 'línea' : 'líneas'}`,
+      change: 'Cambiar la búsqueda…',
+      clear: 'Quitar la búsqueda por fecha',
+      previous: 'Anterior línea por fecha (Mayús+Alt+F3)',
+      next: 'Siguiente línea por fecha (Alt+F3)',
+      listPlaceholder: (n) => `${n} ${n === 1 ? 'línea cumple' : 'líneas cumplen'}. Elige una para ir a ella (se puede filtrar por texto).`,
+      statusName: 'Octo-Filters: búsqueda por fecha',
+      statusTip: 'Clic: lista de líneas que cumplen',
+    }
+  : {
+      title: 'Search by date',
+      compare: 'Compare',
+      lt: 'Less than', eq: 'Equal to', gt: 'Greater than', between: 'Between',
+      ltDetail: 'Lines changed before the date',
+      eqDetail: 'Lines changed on that day',
+      gtDetail: 'Lines changed after the date',
+      betweenDetail: 'Lines changed between two dates (both included)',
+      date: 'Date', from: 'From (included)', to: 'To (included)',
+      datePrompt: 'YY/MM/DD (as in the 5250), YYYY/MM/DD or YYMMDD (as in the margin)',
+      badDate: 'Invalid date: YY/MM/DD, YYYY/MM/DD or YYMMDD',
+      badRange: 'The «to» date is before the «from» date',
+      readsAs: 'Read as:',
+      onlyOcto: 'Search by date works in sources opened from Octo.',
+      datesOff: 'Line dates are hidden.',
+      showDates: 'Show dates',
+      loading: 'The dates of this source are still being read. Try again in a moment.',
+      noDates: 'This source has no line dates. Is Code for IBM i connected to the same system?',
+      none: (c) => `No line matches: ${c}.`,
+      wrapTop: 'Search by date: continued from the top',
+      wrapBottom: 'Search by date: continued from the bottom',
+      line: 'line',
+      lines: (n) => `${n} ${n === 1 ? 'line' : 'lines'}`,
+      change: 'Change the search…',
+      clear: 'Clear the search by date',
+      previous: 'Previous line by date (Shift+Alt+F3)',
+      next: 'Next line by date (Alt+F3)',
+      listPlaceholder: (n) => `${n} ${n === 1 ? 'line matches' : 'lines match'}. Pick one to go to it (type to filter by text).`,
+      statusName: 'Octo-Filters: search by date',
+      statusTip: 'Click: list of matching lines',
+    };
+const OP_SYMBOL = { lt: '<', eq: '=', gt: '>' };
 
 /**
  * Library, file and member from a full Octo URI (octofs:/LIB\FILE\MBR.TYPE).
@@ -182,7 +252,59 @@ function readable(srcdat) {
   return `${srcdat.slice(4, 6)}/${srcdat.slice(2, 4)}/${srcdat.slice(0, 2)}`;
 }
 
-const linesOf = (text) => text.split(/\r?\n/).map((l) => l.trimEnd());
+/**
+ * SRCDAT (YYMMDD) → YYYYMMDD number, with the IBM i century window for
+ * 2-digit years (40-99 → 19xx, 00-39 → 20xx). 0 when the line has no date.
+ */
+function fullDate(srcdat) {
+  const n = Number(srcdat);
+  if (!n) return 0;
+  const yy = Math.floor(n / 10000);
+  return (yy < 40 ? 20000000 : 19000000) + n;
+}
+
+/**
+ * Date typed by the user → YYYYMMDD number, or undefined if it is not a valid date.
+ * As in the 5250 and the margin, year first: YY/MM/DD or YYYY/MM/DD (also with - or .), or YYMMDD.
+ */
+function parseDate(text) {
+  const t = String(text || '').trim();
+  const match = /^(\d{2})(\d{2})(\d{2})$/.exec(t) || /^(\d{2}|\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/.exec(t);
+  if (!match) return undefined;
+  let [y, m, d] = match.slice(1).map(Number);
+  if (y < 100) y += y < 40 ? 2000 : 1900;
+  const date = new Date(y, m - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return undefined;
+  return y * 10000 + m * 100 + d;
+}
+
+/** YYYYMMDD number → YY/MM/DD, as the 5250 shows it. */
+const shortDate = (n) => String(n).slice(2).replace(/(..)(..)(..)/, '$1/$2/$3');
+
+/** YYYYMMDD number → long date in the user's language («jueves, 11 de diciembre de 2026»). */
+function longDate(n) {
+  const date = new Date(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100);
+  return date.toLocaleDateString(isSpanish ? 'es-ES' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** Whether a line date (YYYYMMDD number) meets the search. Lines with no date never do. */
+function meets(criterion, date) {
+  if (!date) return false;
+  switch (criterion.op) {
+    case 'lt': return date < criterion.from;
+    case 'eq': return date === criterion.from;
+    case 'gt': return date > criterion.from;
+    default: return date >= criterion.from && date <= criterion.to;
+  }
+}
+
+function describe(criterion) {
+  return criterion.op === 'between'
+    ? `${SEARCH.between} ${shortDate(criterion.from)} – ${shortDate(criterion.to)}`
+    : `${SEARCH.date} ${OP_SYMBOL[criterion.op]} ${shortDate(criterion.from)}`;
+}
+
+const linesOf = (text) =>text.split(/\r?\n/).map((l) => l.trimEnd());
 
 /**
  * Date of each editor line: the member date of its matching line, or null when
@@ -217,7 +339,38 @@ function activateLineDates(context, options = {}) {
     },
   });
   const todayColor = new vscode.ThemeColor('editorWarning.foreground');
-  context.subscriptions.push(decoration);
+  // Lines that meet the search by date: highlighted, and marked on the scroll bar.
+  const searchDecoration = vscode.window.createTextEditorDecorationType({
+    isWholeLine: true,
+    backgroundColor: new vscode.ThemeColor('editor.findMatchHighlightBackground'),
+    overviewRulerColor: new vscode.ThemeColor('editorOverviewRuler.findMatchForeground'),
+    overviewRulerLane: vscode.OverviewRulerLane.Center,
+  });
+  const status = vscode.window.createStatusBarItem(`${section}.searchByDate`, vscode.StatusBarAlignment.Right, 100);
+  status.name = SEARCH.statusName;
+  status.tooltip = SEARCH.statusTip;
+  status.command = `${section}.listarPorFecha`;
+  // Previous / next / clear next to it, like the arrows of the Ctrl+F box.
+  const statusButton = (id, priority, icon, command, tooltip) => {
+    const item = vscode.window.createStatusBarItem(`${section}.searchByDate.${id}`, vscode.StatusBarAlignment.Right, priority);
+    item.name = `${SEARCH.statusName}: ${tooltip}`;
+    item.text = `$(${icon})`;
+    item.command = `${section}.${command}`;
+    item.tooltip = tooltip;
+    return item;
+  };
+  const statusItems = [
+    status,
+    statusButton('previous', 99.3, 'arrow-up', 'fechaAnterior', SEARCH.previous),
+    statusButton('next', 99.2, 'arrow-down', 'fechaSiguiente', SEARCH.next),
+    statusButton('clear', 99.1, 'close', 'quitarBusquedaFecha', SEARCH.clear),
+  ];
+  context.subscriptions.push(decoration, searchDecoration, ...statusItems);
+
+  /** Current search by date, the same for every source (as F14 in the 5250): { op, from, to } or null. */
+  let criterion = null;
+  /** uri → { version, data, dates }: line dates of the editor text, so the diff runs once per change. */
+  const memo = new Map();
 
   const enabled = () => vscode.workspace.getConfiguration(section).get(setting, true);
 
@@ -341,24 +494,254 @@ function activateLineDates(context, options = {}) {
     paintDocument(doc);
   }
 
+  /**
+   * Date of each editor line (null: new or changed, not saved), or undefined when
+   * the source has no dates. Kept per document version.
+   */
+  function currentDates(doc) {
+    const key = doc.uri.toString();
+    const data = cache.get(key);
+    if (!data || data.state === 'noData' || !data.lines) return undefined;
+    const kept = memo.get(key);
+    if (kept && kept.version === doc.version && kept.data === data) return kept.dates;
+    const dates = datesFor(data, linesOf(doc.getText()));
+    memo.set(key, { version: doc.version, data, dates });
+    return dates;
+  }
+
+  /** Editor lines (0-based, in order) that meet the search, or undefined without search or dates. */
+  function matchingLines(doc) {
+    if (!criterion || !enabled()) return undefined;
+    const dates = currentDates(doc);
+    if (!dates) return undefined;
+    const todayFull = fullDate(today());
+    const lines = [];
+    dates.forEach((d, n) => {
+      if (meets(criterion, d === null ? todayFull : fullDate(d))) lines.push(n);
+    });
+    return lines;
+  }
+
   function paint(editor) {
     const doc = editor.document;
     if (doc.uri.scheme !== OCTO_SCHEME) return;
-    const data = cache.get(doc.uri.toString());
-    if (!enabled() || !data || data.state === 'noData' || !data.lines) {
+    const dates = enabled() ? currentDates(doc) : undefined;
+    if (!dates) {
       editor.setDecorations(decoration, []);
+      editor.setDecorations(searchDecoration, []);
+    } else {
+      const todayDate = today();
+      const decorations = dates.map((saved, n) => {
+        const date = saved ?? todayDate;
+        return {
+          range: new vscode.Range(n, 0, n, 0),
+          hoverMessage: saved ? `${TEXT.changed} ${readable(saved)}` : TEXT.unsaved,
+          renderOptions: { before: { contentText: date, color: date === todayDate ? todayColor : undefined } },
+        };
+      });
+      editor.setDecorations(decoration, decorations);
+      const hits = matchingLines(doc) || [];
+      editor.setDecorations(searchDecoration, hits.map((n) => new vscode.Range(n, 0, n, 0)));
+    }
+    if (editor === vscode.window.activeTextEditor) updateStatus();
+  }
+
+  /** Status bar: the search and, on a matching line, its position («3/17»). */
+  function updateStatus() {
+    const editor = vscode.window.activeTextEditor;
+    const hits = editor && editor.document.uri.scheme === OCTO_SCHEME ? matchingLines(editor.document) : undefined;
+    if (!hits) {
+      for (const item of statusItems) item.hide();
       return;
     }
-    const todayDate = today();
-    const decorations = datesFor(data, linesOf(doc.getText())).map((saved, n) => {
-      const date = saved ?? todayDate;
-      return {
-        range: new vscode.Range(n, 0, n, 0),
-        hoverMessage: saved ? `${TEXT.changed} ${readable(saved)}` : TEXT.unsaved,
-        renderOptions: { before: { contentText: date, color: date === todayDate ? todayColor : undefined } },
-      };
+    const at = hits.indexOf(editor.selection.active.line);
+    status.text = `$(calendar) ${describe(criterion)}: ${at >= 0 ? `${at + 1}/${hits.length}` : SEARCH.lines(hits.length)}`;
+    for (const item of statusItems) item.show();
+  }
+
+  function paintAll() {
+    for (const ed of vscode.window.visibleTextEditors) paint(ed);
+    updateStatus();
+  }
+
+  /** Active editor if it is an Octo source; otherwise says so and returns undefined. */
+  function octoEditor() {
+    const editor = vscode.window.activeTextEditor;
+    if (editor && editor.document.uri.scheme === OCTO_SCHEME) return editor;
+    vscode.window.showInformationMessage(SEARCH.onlyOcto);
+    return undefined;
+  }
+
+  /** Whether the source has dates to search; otherwise tells why (and offers to show them). */
+  async function datesReady(doc) {
+    if (!enabled()) {
+      const answer = await vscode.window.showWarningMessage(SEARCH.datesOff, SEARCH.showDates);
+      if (answer === SEARCH.showDates) {
+        await vscode.workspace.getConfiguration(section).update(setting, true, vscode.ConfigurationTarget.Global);
+      }
+      return false;
+    }
+    if (currentDates(doc)) return true;
+    const data = cache.get(doc.uri.toString());
+    vscode.window.showInformationMessage(data && data.state === 'loading' ? SEARCH.loading : SEARCH.noDates);
+    return false;
+  }
+
+  /** Puts the cursor at the start of a line and scrolls to it. */
+  function goToLine(editor, n) {
+    const pos = new vscode.Position(n, 0);
+    editor.selection = new vscode.Selection(pos, pos);
+    editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+  }
+
+  /** Quick pick with one item active (createQuickPick, as showQuickPick cannot preselect). */
+  function pickOne(items, active, options) {
+    return new Promise((resolve) => {
+      const qp = vscode.window.createQuickPick();
+      Object.assign(qp, options, { items });
+      if (active) qp.activeItems = [active];
+      let chosen;
+      qp.onDidAccept(() => {
+        chosen = qp.selectedItems[0];
+        qp.hide();
+      });
+      qp.onDidHide(() => {
+        qp.dispose();
+        resolve(chosen);
+      });
+      qp.show();
     });
-    editor.setDecorations(decoration, decorations);
+  }
+
+  function askDate(title, value, after) {
+    return vscode.window.showInputBox({
+      title,
+      prompt: SEARCH.datePrompt,
+      value,
+      validateInput: (text) => {
+        const n = parseDate(text);
+        if (!n) return SEARCH.badDate;
+        if (after && n < after) return SEARCH.badRange;
+        return { message: `${SEARCH.readsAs} ${longDate(n)}`, severity: vscode.InputBoxValidationSeverity.Info };
+      },
+    });
+  }
+
+  /** «Search by date»: asks how to compare and the date(s), then goes to the next matching line. */
+  async function searchByDate() {
+    const editor = octoEditor();
+    if (!editor || !(await datesReady(editor.document))) return;
+    const ops = ['lt', 'eq', 'gt', 'between'].map((op, i) => ({
+      op,
+      label: `${i + 1}=${SEARCH[op]}`,
+      detail: SEARCH[op + 'Detail'],
+    }));
+    const last = criterion || { op: 'gt' };
+    const picked = await pickOne(ops, ops.find((o) => o.op === last.op), { title: SEARCH.title, placeholder: SEARCH.compare });
+    if (!picked) return;
+    const todayText = shortDate(fullDate(today()));
+    const fromText = await askDate(
+      `${SEARCH.title}: ${picked.op === 'between' ? SEARCH.from : `${SEARCH.date} ${OP_SYMBOL[picked.op]}`}`,
+      criterion ? shortDate(criterion.from) : todayText,
+    );
+    if (fromText === undefined) return;
+    const from = parseDate(fromText);
+    let to;
+    if (picked.op === 'between') {
+      const toText = await askDate(`${SEARCH.title}: ${SEARCH.to}`, criterion && criterion.to ? shortDate(criterion.to) : todayText, from);
+      if (toText === undefined) return;
+      to = parseDate(toText);
+    }
+    criterion = { op: picked.op, from, to };
+    await vscode.commands.executeCommand('setContext', `${section}.busquedaFecha`, true);
+    paintAll();
+    if (vscode.window.activeTextEditor === editor) goTo(1);
+  }
+
+  /** Next (1) or previous (-1) matching line from the cursor, wrapping around as the 5250 does. */
+  async function goTo(direction) {
+    const editor = octoEditor();
+    if (!editor) return;
+    if (!criterion) return searchByDate();
+    const hits = matchingLines(editor.document);
+    if (!hits) return void datesReady(editor.document);
+    if (!hits.length) return void vscode.window.showInformationMessage(SEARCH.none(describe(criterion)));
+    const cursor = editor.selection.active.line;
+    let target;
+    if (direction > 0) {
+      target = hits.find((n) => n > cursor);
+    } else {
+      for (let i = hits.length - 1; i >= 0 && target === undefined; i--) if (hits[i] < cursor) target = hits[i];
+    }
+    if (target === undefined) {
+      target = direction > 0 ? hits[0] : hits[hits.length - 1];
+      vscode.window.setStatusBarMessage(direction > 0 ? SEARCH.wrapTop : SEARCH.wrapBottom, 3000);
+    }
+    goToLine(editor, target);
+  }
+
+  /** List of the matching lines (like «2=All» in the 5250); also changes or clears the search. */
+  async function listMatches() {
+    const editor = octoEditor();
+    if (!editor) return;
+    if (!criterion) return searchByDate();
+    const doc = editor.document;
+    const hits = matchingLines(doc);
+    if (!hits) return void datesReady(doc);
+    const dates = currentDates(doc);
+    const todayDate = today();
+    const cursor = editor.selection.active.line;
+    const lineItems = hits.map((n) => ({
+      label: shortDate(fullDate(dates[n] ?? todayDate)),
+      description: `${SEARCH.line} ${n + 1}`,
+      detail: doc.lineAt(n).text.trim(),
+      line: n,
+    }));
+    const items = [
+      { label: `$(search) ${SEARCH.change}`, action: 'change', alwaysShow: true },
+      { label: `$(close) ${SEARCH.clear}`, action: 'clear', alwaysShow: true },
+      { label: describe(criterion), kind: vscode.QuickPickItemKind.Separator },
+      ...lineItems,
+    ];
+    const visible = editor.visibleRanges[0];
+    const qp = vscode.window.createQuickPick();
+    qp.title = `${SEARCH.title}: ${describe(criterion)}`;
+    qp.placeholder = hits.length ? SEARCH.listPlaceholder(hits.length) : SEARCH.none(describe(criterion));
+    qp.matchOnDescription = true;
+    qp.matchOnDetail = true;
+    qp.items = items;
+    const first = lineItems.find((it) => it.line >= cursor) || lineItems[0];
+    if (first) qp.activeItems = [first];
+    // Moving through the list shows each line; closing without choosing goes back.
+    qp.onDidChangeActive(([it]) => {
+      if (it && it.line !== undefined) {
+        editor.revealRange(new vscode.Range(it.line, 0, it.line, 0), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+      }
+    });
+    let chosen;
+    qp.onDidAccept(() => {
+      chosen = qp.selectedItems[0];
+      qp.hide();
+    });
+    qp.onDidHide(() => {
+      qp.dispose();
+      if (!chosen) {
+        if (visible) editor.revealRange(visible, vscode.TextEditorRevealType.AtTop);
+      } else if (chosen.action === 'change') {
+        searchByDate();
+      } else if (chosen.action === 'clear') {
+        clearSearch();
+      } else {
+        goToLine(editor, chosen.line);
+      }
+    });
+    qp.show();
+  }
+
+  async function clearSearch() {
+    criterion = null;
+    await vscode.commands.executeCommand('setContext', `${section}.busquedaFecha`, false);
+    paintAll();
   }
 
   function paintDocument(doc) {
@@ -407,7 +790,21 @@ function activateLineDates(context, options = {}) {
     vscode.workspace.onDidSaveTextDocument((doc) => {
       if (doc.uri.scheme === OCTO_SCHEME) commitSaved(doc);
     }),
-    vscode.workspace.onDidCloseTextDocument((doc) => cache.delete(doc.uri.toString())),
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      cache.delete(doc.uri.toString());
+      memo.delete(doc.uri.toString());
+    }),
+    vscode.window.onDidChangeActiveTextEditor(() => updateStatus()),
+    vscode.window.onDidChangeTextEditorSelection((e) => {
+      if (criterion && e.textEditor === vscode.window.activeTextEditor) updateStatus();
+    }),
+    vscode.commands.registerCommand(`${section}.buscarPorFecha`, searchByDate),
+    // Same, with a short title for the editor's right-click menu.
+    vscode.commands.registerCommand(`${section}.buscarPorFechaMenu`, searchByDate),
+    vscode.commands.registerCommand(`${section}.fechaSiguiente`, () => goTo(1)),
+    vscode.commands.registerCommand(`${section}.fechaAnterior`, () => goTo(-1)),
+    vscode.commands.registerCommand(`${section}.listarPorFecha`, listMatches),
+    vscode.commands.registerCommand(`${section}.quitarBusquedaFecha`, clearSearch),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration(`${section}.${setting}`)) refreshVisible();
     }),
@@ -439,4 +836,4 @@ function activateLineDates(context, options = {}) {
   refreshVisible();
 }
 
-module.exports = { activateLineDates, memberFromUri, nameOnlyFromUri, matchLines };
+module.exports = { activateLineDates, memberFromUri, nameOnlyFromUri, matchLines, parseDate, fullDate, meets };

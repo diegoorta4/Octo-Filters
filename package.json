@@ -2,7 +2,7 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.19.6",
+  "version": "1.20.0",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",
@@ -55,9 +55,91 @@
       {
         "command": "octoFilters.alternarFechasLineaMenu",
         "title": "%command.alternarFechasLineaMenu%"
+      },
+      {
+        "command": "octoFilters.buscarPorFecha",
+        "title": "%command.buscarPorFecha%"
+      },
+      {
+        "command": "octoFilters.buscarPorFechaMenu",
+        "title": "%command.buscarPorFechaMenu%"
+      },
+      {
+        "command": "octoFilters.fechaSiguiente",
+        "title": "%command.fechaSiguiente%",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "octoFilters.fechaAnterior",
+        "title": "%command.fechaAnterior%",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "octoFilters.listarPorFecha",
+        "title": "%command.listarPorFecha%",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "octoFilters.quitarBusquedaFecha",
+        "title": "%command.quitarBusquedaFecha%",
+        "icon": "$(close)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "octoFilters.alternarFechasLinea",
+        "key": "shift+alt+f2",
+        "when": "editorTextFocus && resourceScheme == octofs"
+      },
+      {
+        "command": "octoFilters.alternarFechasLineaMenu",
+        "key": "shift+alt+f2",
+        "when": "editorTextFocus && resourceScheme == octofs"
+      },
+      {
+        "command": "octoFilters.buscarPorFecha",
+        "key": "shift+f2",
+        "when": "editorTextFocus && resourceScheme == octofs"
+      },
+      {
+        "command": "octoFilters.buscarPorFechaMenu",
+        "key": "shift+f2",
+        "when": "editorTextFocus && resourceScheme == octofs"
+      },
+      {
+        "command": "octoFilters.fechaSiguiente",
+        "key": "alt+f3",
+        "when": "editorTextFocus && resourceScheme == octofs && octoFilters.busquedaFecha"
+      },
+      {
+        "command": "octoFilters.fechaAnterior",
+        "key": "shift+alt+f3",
+        "when": "editorTextFocus && resourceScheme == octofs && octoFilters.busquedaFecha"
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "octoFilters.fechaAnterior",
+          "when": "resourceScheme == octofs && octoFilters.busquedaFecha",
+          "group": "navigation@-1000"
+        },
+        {
+          "command": "octoFilters.fechaSiguiente",
+          "when": "resourceScheme == octofs && octoFilters.busquedaFecha",
+          "group": "navigation@-999"
+        },
+        {
+          "command": "octoFilters.listarPorFecha",
+          "when": "resourceScheme == octofs && octoFilters.busquedaFecha",
+          "group": "navigation@-998"
+        },
+        {
+          "command": "octoFilters.quitarBusquedaFecha",
+          "when": "resourceScheme == octofs && octoFilters.busquedaFecha",
+          "group": "navigation@-997"
+        }
+      ],
       "editor/context": [
         {
           "command": "octoFilters.addToBuildQueue",
@@ -68,6 +150,11 @@
           "command": "octoFilters.alternarFechasLineaMenu",
           "when": "resourceScheme == octofs",
           "group": "1_modification@100"
+        },
+        {
+          "command": "octoFilters.buscarPorFechaMenu",
+          "when": "resourceScheme == octofs",
+          "group": "1_modification@101"
         }
       ],
       "commandPalette": [
@@ -78,6 +165,30 @@
         {
           "command": "octoFilters.alternarFechasLineaMenu",
           "when": "false"
+        },
+        {
+          "command": "octoFilters.buscarPorFecha",
+          "when": "resourceScheme == octofs"
+        },
+        {
+          "command": "octoFilters.buscarPorFechaMenu",
+          "when": "false"
+        },
+        {
+          "command": "octoFilters.fechaSiguiente",
+          "when": "resourceScheme == octofs && octoFilters.busquedaFecha"
+        },
+        {
+          "command": "octoFilters.fechaAnterior",
+          "when": "resourceScheme == octofs && octoFilters.busquedaFecha"
+        },
+        {
+          "command": "octoFilters.listarPorFecha",
+          "when": "resourceScheme == octofs"
+        },
+        {
+          "command": "octoFilters.quitarBusquedaFecha",
+          "when": "octoFilters.busquedaFecha"
         }
       ]
     },

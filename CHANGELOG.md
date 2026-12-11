@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.20.0
+
+- **Buscar por fecha** en los fuentes abiertos desde Octo, como F14 «Opciones de búsqueda» → «Buscar por fecha» del editor 5250: menor que, igual a, mayor que o entre dos fechas. Las líneas que cumplen se resaltan, y se marcan en la barra de desplazamiento.
+- Saltar de una a otra con **Alt+F3** (siguiente) y **Mayús+Alt+F3** (anterior), o con las flechas ↑ ↓ que salen, mientras hay búsqueda, arriba a la derecha del editor (donde el cuadro de Ctrl+F) y en la barra de estado; al llegar al final sigue desde el principio, como en el 5250. **Mayús+F2** (la F14 del 5250) abre la búsqueda. También en el botón derecho del editor: «Buscar por Fecha…».
+- Atajo para mostrar u ocultar las fechas de línea: **Mayús+Alt+F2**. Las opciones «Mostrar/Ocultar Fecha» y «Buscar por Fecha…» del botón derecho muestran su atajo.
+- **Lista de líneas por fecha** (clic en la barra de estado): todas las que cumplen, con su fecha, número y texto; al elegir una salta a ella. Desde la lista también se cambia o se quita la búsqueda.
+- Usa las fechas que ya están en memoria: no vuelve a leer el miembro. Las líneas sin guardar cuentan con la fecha de hoy; las líneas sin fecha (SRCDAT 0) no cumplen nunca. Fechas como en el 5250 (AA/MM/DD) o como en el margen (AAMMDD). Años de dos dígitos como el IBM i: 40-99 → 19xx, 00-39 → 20xx.
+
 ## 1.19.6
 
 - Las imágenes del README se ven también en el Marketplace (enlazadas desde GitHub), y la ficha enlaza al repositorio.

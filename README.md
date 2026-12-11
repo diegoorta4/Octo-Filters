@@ -56,8 +56,16 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
   shown before it, like «Show dates» in RDi. New or changed lines not saved yet show today's date,
   highlighted. It needs [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi)
   connected to the same system; without it nothing is shown. Dates are read once, when the source
-  is opened, never after saving. Switch them on or off with **Octo-Filters: show/hide line dates**,
+  is opened, never after saving. Switch them on or off with **Octo-Filters: show/hide line dates** (Shift+Alt+F2),
   or with **Show/Hide Date** in the editor's right-click menu.
+- **Search by date:** like F14 «Search options» → «Search by date» in the 5250 source editor.
+  **Octo-Filters: search by date…** (Shift+F2, or **Search by Date…** in the right-click menu)
+  asks for less than, equal to, greater than or between two dates. Matching lines are highlighted
+  and marked on the scroll bar; **Alt+F3** / **Shift+Alt+F3**, or the ↑ ↓ buttons at the top right
+  of the editor and in the status bar, go to the next / previous one,
+  wrapping around. Clicking the search in the status bar lists every matching line (date, number
+  and text) to jump to, change or clear the search. It uses the dates already read; unsaved lines
+  count as today.
 - **Light or dark theme:** texts turn black or white to match Octo's real background.
 
 ### Task list (Work Management)
@@ -164,8 +172,21 @@ En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *
   - Las fechas se leen una vez, al abrir el fuente, y nunca después de guardar (una lectura en ese
     momento choca con el guardado de Octo).
   - En la comparación de Octo, solo el lado de la tarea lleva fechas.
-  - Se encienden y apagan con **Octo-Filters: mostrar/ocultar fechas de línea**, o con
+  - Se encienden y apagan con **Octo-Filters: mostrar/ocultar fechas de línea** (Mayús+Alt+F2), o con
     **Mostrar/Ocultar Fecha** en el menú del botón derecho del editor.
+- **Buscar por fecha:** como F14 «Opciones de búsqueda» → «Buscar por fecha» del editor 5250.
+  - **Octo-Filters: buscar por fecha…** (Mayús+F2, o **Buscar por Fecha…** en el botón derecho del
+    editor) pide cómo comparar (menor que, igual a, mayor que o entre) y la fecha: AA/MM/DD
+    (como en el 5250), AAAA/MM/DD o AAMMDD (como en el margen). Debajo dice cómo la ha entendido.
+  - Las líneas que cumplen se resaltan y se marcan en la barra de desplazamiento. **Alt+F3** va a la
+    siguiente y **Mayús+Alt+F3** a la anterior, o las flechas ↑ ↓ que salen mientras hay búsqueda arriba
+    a la derecha del editor (junto a la lista y ✕ para quitarla) y en la barra de estado. Al llegar al
+    final sigue desde el principio.
+  - En la barra de estado sale la búsqueda y en qué coincidencia estás («3/17»). Con un clic, la
+    lista de todas las líneas que cumplen (fecha, número y texto) para ir a una; desde ahí también
+    se cambia o se quita la búsqueda.
+  - La búsqueda vale para todos los fuentes de Octo hasta que se quita. Usa las fechas ya leídas
+    (no vuelve a leer el miembro); las líneas sin guardar cuentan con la fecha de hoy.
 - **Tema claro u oscuro:** el texto de la barra y de las cabeceras se pone negro o blanco según el
   fondo real de Octo, y cambia solo si cambias de tema. El texto de los botones activos también se
   adapta al color de cada botón.
@@ -251,7 +272,11 @@ Los valores «por defecto» solo cuentan la primera vez. Después manda lo que c
 
 - **Octo-Filters: aplicar colores en Octo**
 - **Octo-Filters: quitar (dejar Octo como estaba)**
-- **Octo-Filters: mostrar/ocultar fechas de línea**
+- **Octo-Filters: mostrar/ocultar fechas de línea** (Mayús+Alt+F2)
+- **Octo-Filters: buscar por fecha…** (Mayús+F2)
+- **Octo-Filters: siguiente línea por fecha** (Alt+F3) y **anterior línea por fecha** (Mayús+Alt+F3)
+- **Octo-Filters: lista de líneas por fecha**
+- **Octo-Filters: quitar la búsqueda por fecha**
 
 Al desinstalar la extensión, Octo también queda como estaba.
 

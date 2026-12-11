@@ -288,6 +288,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.filtrosActivosPorDefecto` | Estado inicial de la casilla «Filtros y agrupación» |
 | `octoFilters.colorTexto` | Color del texto de la barra y de las cabeceras. `auto` (por defecto): negro con tema claro y blanco con tema oscuro. También admite un color fijo |
 | `octoFilters.fechasLinea` | Fechas de línea (SRCDAT) en los fuentes abiertos desde Octo (activado por defecto). Necesita Code for IBM i |
+| `octoFilters.scriptSD` | Opcional, solo en la configuración de usuario de quien lo quiera: ruta de un script propio de PowerShell que crea una SD (recibe `-Asunto` y `-Descripcion` y escribe el número). Con él, «Create Task» de Octo muestra el botón «Generate SD», que pone «SD<número>» delante de la Short Description. Vacío: no hay botón |
 
 Los valores «por defecto» solo cuentan la primera vez. Después manda lo que cada uno elija en la propia barra.
 

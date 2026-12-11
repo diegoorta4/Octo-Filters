@@ -2,7 +2,7 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",
@@ -55,6 +55,10 @@
       {
         "command": "octoFilters.alternarFechasLineaMenu",
         "title": "%command.alternarFechasLineaMenu%"
+      },
+      {
+        "command": "octoFilters.crearSd",
+        "title": "Octo-Filters: Generate SD"
       },
       {
         "command": "octoFilters.buscarPorFecha",
@@ -164,6 +168,10 @@
         },
         {
           "command": "octoFilters.alternarFechasLineaMenu",
+          "when": "false"
+        },
+        {
+          "command": "octoFilters.crearSd",
           "when": "false"
         },
         {
@@ -300,6 +308,12 @@
           "type": "boolean",
           "default": true,
           "description": "%ordenarBuildQueue%"
+        },
+        "octoFilters.scriptSD": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%scriptSD%"
         },
         "octoFilters.fuentesEnUnaLinea": {
           "type": "boolean",

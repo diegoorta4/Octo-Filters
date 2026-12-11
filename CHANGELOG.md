@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.22.0
+
+- **Generate SD** (opcional, solo para quien lo configure): con el ajuste `octoFilters.scriptSD` apuntando a un script propio de PowerShell que crea una SD, el formulario «Create Task» de Octo muestra el botón «Generate SD». Crea la SD con la Short Description (y la Extended como descripción) y pone «SD<número>» delante de la Short Description; si no cabe, se corta el texto por la derecha y el número siempre se ve. La tarea se crea después con «Create Task», como siempre. Sin el ajuste no cambia nada. La extensión no lleva ningún dato del ServiceDesk: todo está en el script de cada uno.
+
 ## 1.21.0
 
 - **Build Queue ordenable por columnas:** pinchando en la cabecera de cualquier columna (Status, Order, Object, Location, Type, Attribute, Date, Time, Job) se ordena por ella; otro clic invierte el orden y otro vuelve al orden de Octo. La columna ordenada lleva ▲ o ▼.

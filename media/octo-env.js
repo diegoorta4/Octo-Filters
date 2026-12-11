@@ -1646,6 +1646,85 @@
     layout(SOL, tbody, items, 'row', ths.length || items[0].el.cells.length, bar);
   }
 
+  // ---- «Generate SD» in Octo's Create Task form (only with a personal SD script) ---------------
+  // The extension runs the user's own script (setting octoFilters.scriptSD) through Octo's own
+  // webview → VS Code command bridge (_vsCommandExecutor), and the SD number goes in front of the
+  // Short Description: «SD544599 text». If it does not fit, the text is cut on the right: the SD
+  // number always stays. Task creation is still the user's own click on «Create Task».
+  function processTaskForms() {
+    if (!CFG.sdButton) { return; }
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="shortDescription"]'), function (input) {
+      var form = input.closest('[id^="tdomsTaskForm"]') || input.closest('form') || input.parentElement.parentElement.parentElement;
+      if (!form) { return; }
+      var create = Array.prototype.filter.call(form.querySelectorAll('button'), function (b) {
+        return norm(b.textContent) === 'Create Task';
+      })[0];
+      if (!create || form.querySelector('.oeg-sd-btn')) { return; }
+      var btn = create.cloneNode(false);
+      btn.removeAttribute('id');
+      btn.removeAttribute('disabled');
+      // Its own colour: the copy would keep the grey Octo gives «Create Task» while it is disabled.
+      btn.removeAttribute('style');
+      var cancel = Array.prototype.filter.call(form.querySelectorAll('button'), function (b) { return norm(b.textContent) === 'Cancel'; })[0];
+      if (cancel && cancel.style.color) { btn.style.color = cancel.style.color; }
+      btn.classList.add('oeg-sd-btn');
+      btn.type = 'button';
+      btn.title = 'Crea la SD con la Short Description (y la Extended como descripción) y pone su número delante';
+      var ic = document.createElement('i');
+      ic.className = 'fa-solid fa-ticket';
+      var label = document.createElement('span');
+      label.textContent = ' Generate SD';
+      btn.appendChild(ic);
+      btn.appendChild(label);
+      ['pointerdown', 'mousedown', 'mouseup'].forEach(function (k) { btn.addEventListener(k, function (ev) { ev.stopPropagation(); }); });
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        generateSd(form, btn, label);
+      });
+      create.parentNode.insertBefore(btn, create);
+    });
+  }
+
+  function setInputValue(el, value) {
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));     // ngModel
+    el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true })); // Octo's setShortDescription
+  }
+
+  function generateSd(form, btn, label) {
+    var input = form.querySelector('input[name="shortDescription"]');
+    var ext = form.querySelector('textarea[name="extendedDescription"]');
+    var text = input ? norm(input.value) : '';
+    if (!text) { notify('escribe primero la Short Description.'); return; }
+    if (/^SD\d+\b/i.test(text)) { notify('esta tarea ya lleva una SD (' + text.split(' ')[0] + ').'); return; }
+    var exec = typeof _vsCommandExecutor !== 'undefined' ? _vsCommandExecutor : null;   // Octo's bridge
+    if (!exec || typeof exec.executeCommand !== 'function') { notify('no encuentro el enlace con VS Code de Octo.'); return; }
+    btn.disabled = true;
+    label.textContent = ' Creando SD…';
+    var done = function () { btn.disabled = false; label.textContent = ' Generate SD'; };
+    var arg = JSON.stringify({ asunto: text, descripcion: ext ? ext.value : '' });
+    try {
+      exec.executeCommand(function (isOK, msg, result) {
+        done();
+        if (!isOK || !result || !result.ok || !result.sd) {
+          notify('no se pudo crear la SD' + (result && result.msg ? ': ' + result.msg : (msg ? ': ' + msg : '')) + '.');
+          return;
+        }
+        var cur = norm(input.value);                 // what is there now (may have changed meanwhile)
+        if (/^SD\d+\b/i.test(cur)) { cur = cur.replace(/^SD\d+\s*/i, ''); }
+        var value = 'SD' + result.sd + (cur ? ' ' + cur : '');
+        var max = input.maxLength > 0 ? input.maxLength : 0;
+        if (max && value.length > max) { value = value.slice(0, max).replace(/\s+$/, ''); }
+        setInputValue(input, value);
+        notify('SD' + result.sd + ' creada. Revisa los datos y pulsa «Create Task».');
+      }, 'octoFilters.crearSd', [[arg]]);
+    } catch (e) {
+      done();
+      notify('error al pedir la SD: ' + e.message);
+    }
+  }
+
   // ---- Build Queue: sort by clicking a column header -------------------------
   // Tables with Status, Order, Object... and Job columns (Octo's Build Queue). Each click on a
   // header: first direction → the other one → Octo's own order again. Status and Date/Time start
@@ -1863,6 +1942,7 @@
       try { processCards(); } catch (e) { console.warn('[octo-env] cards', e); }
       try { clearOldTicks(); } catch (e) { console.warn('[octo-env] ticks', e); }
       try { processTasks(); } catch (e) { console.warn('[octo-env] tasks', e); }
+      try { processTaskForms(); } catch (e) { console.warn('[octo-env] sd', e); }
       var skip = untouchedTables();
       Array.prototype.forEach.call(document.querySelectorAll('table'), function (t) {
         if (skip.indexOf(t) >= 0) { return; }

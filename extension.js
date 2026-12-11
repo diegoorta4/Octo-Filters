@@ -30,9 +30,54 @@ function settings() {
       tasksLoadAll: c.get('tareasCargarTodas', true),
       groupTransfer: c.get('botonesGrupo', true),
       compactCards: c.get('fuentesEnUnaLinea', true),
-      buildQueueSort: c.get('ordenarBuildQueue', true)
+      buildQueueSort: c.get('ordenarBuildQueue', true),
+      sdButton: sdScript() !== ''
     }
   };
+}
+
+/**
+ * Personal SD script («Generate SD» in Octo's Create Task form). Machine setting: only the user
+ * who sets it sees the button; nothing about the help desk is in this extension.
+ * @returns {string} absolute path of an existing script, or ''
+ */
+function sdScript() {
+  const p = String(vscode.workspace.getConfiguration(SECTION).get('scriptSD', '') || '').trim();
+  try { return p && path.isAbsolute(p) && fs.statSync(p).isFile() ? p : ''; } catch (e) { return ''; }
+}
+
+/**
+ * Runs the personal SD script with the task's descriptions and returns the SD number.
+ * Called from Octo's webview through Octo's own command bridge: arg is a JSON string.
+ */
+function createSd(arg) {
+  const script = sdScript();
+  if (!script) { return Promise.resolve({ ok: false, msg: 'no hay script de SD configurado (octoFilters.scriptSD)' }); }
+  let data = {};
+  try { data = JSON.parse(String(arg || '{}')); } catch (e) { /* empty */ }
+  const asunto = String(data.asunto || '').trim();
+  const descripcion = String(data.descripcion || '').trim() || asunto;
+  if (!asunto) { return Promise.resolve({ ok: false, msg: 'falta la Short Description' }); }
+  log.appendLine('Generate SD: ' + asunto);
+  return new Promise((resolve) => {
+    // execFile, no shell: the texts go as arguments, never as a command line.
+    require('child_process').execFile('powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Asunto', asunto, '-Descripcion', descripcion],
+      { windowsHide: true, timeout: 60000 },
+      (err, stdout, stderr) => {
+        const out = String(stdout || '');
+        const m = /SD\D{0,20}?(\d{4,})/i.exec(out) || /(\d{5,})/.exec(out);
+        if (err || !m) {
+          const why = String(stderr || '').trim() || (err && err.message) || out.trim() || 'sin respuesta';
+          log.appendLine('Generate SD failed: ' + why);
+          vscode.window.showErrorMessage('Octo-Filters: no se pudo crear la SD. ' + why.split('\n')[0]);
+          resolve({ ok: false, msg: why.split('\n')[0] });
+          return;
+        }
+        log.appendLine('Generate SD: SD' + m[1] + ' created');
+        resolve({ ok: true, sd: m[1] });
+      });
+  });
 }
 
 /** Carpetas de Octo a parchear: la que está en uso y cualquier otra versión instalada. */
@@ -203,6 +248,7 @@ function activate(context) {
       vscode.window.showInformationMessage('Octo-Filters desactivado: Octo queda como estaba. Vuelve a abrir la tarea en Octo.');
     }),
     vscode.commands.registerCommand('octoFilters.addToBuildQueue', addEditorToBuildQueue),
+    vscode.commands.registerCommand('octoFilters.crearSd', createSd),
     // Same as «mostrar/ocultar fechas de línea», with a short title for the editor's right-click menu.
     vscode.commands.registerCommand('octoFilters.alternarFechasLineaMenu', async () => {
       const cfg = vscode.workspace.getConfiguration(SECTION);

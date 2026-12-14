@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.22.1
+
+- Ajustes internos; sin cambios en el uso.
+
 ## 1.21.0
 
 - **Build Queue ordenable por columnas:** pinchando en la cabecera de cualquier columna (Status, Order, Object, Location, Type, Attribute, Date, Time, Job) se ordena por ella; otro clic invierte el orden y otro vuelve al orden de Octo. La columna ordenada lleva ▲ o ▼.

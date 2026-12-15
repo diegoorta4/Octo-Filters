@@ -31,10 +31,10 @@
   var ENVIRONMENTS = (Array.isArray(CFG.environments) && CFG.environments.length ? CFG.environments : [
     { name: 'PRG',   label: 'Desarrollo', color: '#3b82f6' },
     { name: 'TEST',  label: 'Pruebas',    color: '#a855f7' },
-    { name: 'TESTC', label: 'Clon',       color: '#f59e0b' },
-    { name: 'TMP',   label: 'Producción', color: '#ef4444' }
+    { name: 'TESTC', label: 'Clon',       color: '#facc15' },
+    { name: 'TMP',   label: 'Producción', color: '#f97316', aclarado: 0.15 }
   ]).filter(function (e) { return e && e.name; }).map(function (e) {
-    return { name: String(e.name).trim().toUpperCase(), label: e.label || '', color: e.color || UNKNOWN_COLOR };
+    return { name: String(e.name).trim().toUpperCase(), label: e.label || '', color: e.color || UNKNOWN_COLOR, aclarado: e.aclarado };
   });
 
   // Type categories, in group order. "match" = attributes (RPGLE, DSPF...) or
@@ -64,7 +64,7 @@
   var GROUP_TRANSFER = CFG.groupTransfer !== false;   // Checkout / Promote buttons on Solutions groups
   var COMPACT_CARDS = CFG.compactCards !== false;     // Solutions: one line per source
   // Shades by level: sub-groups and sources take the colour of their top group, lighter each level.
-  var CASCADE = CFG.cascadeColors === true;
+  var CASCADE = CFG.cascadeColors !== false;
   var SHADE_STEP = 0.3;
   /** Lightening per level for a group / environment: its own «aclarado» (0-1) or the default. */
   function shadeStep(i) {

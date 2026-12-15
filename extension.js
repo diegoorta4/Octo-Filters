@@ -31,7 +31,7 @@ function settings() {
       groupTransfer: c.get('botonesGrupo', true),
       compactCards: c.get('fuentesEnUnaLinea', true),
       buildQueueSort: c.get('ordenarBuildQueue', true),
-      cascadeColors: c.get('tonosPorNivel', false)
+      cascadeColors: c.get('tonosPorNivel', true)
     }
   };
 }

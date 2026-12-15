@@ -38,7 +38,7 @@
   "ordenarBuildQueue": "Build Queue: sort by any column by clicking its header (Status, Order, Object, Location, Type, Attribute, Date, Time, Job). One click sorts, another reverses and another goes back to Octo's order. Status and Date/Time start with what is running and the newest on top.",
   "fuentesEnUnaLinea": "Solutions tab: each source on a single line (name followed by its library / Location). Environment, Status and Type are hidden, since the group headers already show them.",
   "entornos.aclarado": "Optional, with «tonosPorNivel»: how much the colour gets lighter at each level below this environment (0 = none, 1 = white; default 0.3).",
-  "tonosPorNivel": "Shades by level: sub-groups and sources take the colour of their top group, a little lighter each level (e.g. Development blue, the type light blue and the sources lighter still). Off: each group keeps its own colour.",
+  "tonosPorNivel": "Shades by level: sub-groups and sources take the colour of their top group, a little lighter each level (e.g. Development blue, the type light blue and the sources lighter still). On by default; off: each group keeps its own colour.",
   "colorear": "Colour each source by its environment (side bar, background and environment value).",
   "filtrosActivosPorDefecto": "Initial state of the «Filtros y agrupación» (filters and grouping) checkbox. Unticked, the list looks exactly as Octo shows it. Afterwards each user's choice in the bar is remembered.",
   "fechasLinea": "Show the change date (SRCDAT) before each line of the sources opened from Octo. Requires Code for IBM i connected to the same system."

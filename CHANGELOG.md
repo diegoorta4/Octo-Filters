@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.24.0
+
+- **Tonos por nivel activados por defecto:** sin tocar nada, los grupos de debajo y los fuentes salen con el color de su entorno, cada nivel más claro.
+- Nuevos colores por defecto: **Clon** en amarillo y **Producción** (TMP) en naranja, con sus tipos y fuentes algo más intensos para distinguirlos bien.
+- Corregido: el valor `aclarado` de cada entorno no se tenía en cuenta.
+
 ## 1.23.0
 
 - **Tonos por nivel** (ajuste `tonosPorNivel`, desactivado por defecto): los grupos de debajo y los fuentes toman el color de su grupo principal, cada nivel un poco más claro. Por ejemplo, Desarrollo en azul, el tipo en azul claro y los fuentes más claro aún.

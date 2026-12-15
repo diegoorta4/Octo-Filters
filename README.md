@@ -19,8 +19,8 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
 - **Colour per environment:** bar on the left, soft background and the environment value in colour.
   - PRG (Development): blue
   - TEST (Test): purple
-  - TESTC (Clone): amber
-  - TMP (Production): red
+  - TESTC (Clone): yellow
+  - TMP (Production): orange
   - Any other environment: grey
 - **Tree:** grouped by **environment** and, inside, by Octo's **exact type** (`*PGM.RPGLE`,
   `*PGM.SQLRPGLE`, `*FILE.DSPF`, `*FILE.PF`...). Each source is indented under its headers, and
@@ -124,8 +124,8 @@ En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *
 - **Color por entorno:** barra a la izquierda, fondo suave y valor del entorno en color.
   - PRG (Desarrollo): azul
   - TEST (Pruebas): morado
-  - TESTC (Clon): ámbar
-  - TMP (Producción): rojo
+  - TESTC (Clon): amarillo
+  - TMP (Producción): naranja
   - Cualquier otro entorno: gris
 - **Árbol:** agrupado por **entorno** y, dentro, por el **type exacto** de Octo (`*PGM.RPGLE`,
   `*PGM.SQLRPGLE`, `*FILE.DSPF`, `*FILE.PF`...), con el color de su categoría. Cada fuente sale
@@ -285,7 +285,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.ordenarBuildQueue` | Build Queue: ordenar pinchando en la cabecera de las columnas (activado por defecto) |
 | `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |
-| `octoFilters.tonosPorNivel` | Tonos por nivel: los grupos de debajo y los fuentes toman el color de su grupo principal, cada nivel un poco más claro. Desactivado por defecto |
+| `octoFilters.tonosPorNivel` | Tonos por nivel: los grupos de debajo y los fuentes toman el color de su grupo principal, cada nivel un poco más claro. Activado por defecto |
 | `octoFilters.filtrosActivosPorDefecto` | Estado inicial de la casilla «Filtros y agrupación» |
 | `octoFilters.colorTexto` | Color del texto de la barra y de las cabeceras. `auto` (por defecto): negro con tema claro y blanco con tema oscuro. También admite un color fijo |
 | `octoFilters.fechasLinea` | Fechas de línea (SRCDAT) en los fuentes abiertos desde Octo (activado por defecto). Necesita Code for IBM i |

@@ -2,7 +2,7 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",
@@ -216,8 +216,8 @@
           "default": [
             { "name": "PRG", "label": "Desarrollo", "color": "#3b82f6" },
             { "name": "TEST", "label": "Pruebas", "color": "#a855f7" },
-            { "name": "TESTC", "label": "Clon", "color": "#f59e0b" },
-            { "name": "TMP", "label": "Producción", "color": "#ef4444" }
+            { "name": "TESTC", "label": "Clon", "color": "#facc15" },
+            { "name": "TMP", "label": "Producción", "color": "#f97316", "aclarado": 0.15 }
           ]
         },
         "octoFilters.colorTexto": {
@@ -309,7 +309,7 @@
         },
         "octoFilters.tonosPorNivel": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "description": "%tonosPorNivel%"
         },
         "octoFilters.colorear": {

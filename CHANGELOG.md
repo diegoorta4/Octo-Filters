@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.26.0
+
+- **Fechas de línea al comparar:** con «Compare with Production» y «Compare with Revision» salen las fechas en los dos lados. Antes, si el fuente no estaba abierto también en otra pestaña, «Mostrar/Ocultar Fecha» no hacía nada, porque Octo no dice de qué biblioteca es cada lado. Ahora se toma del título de la pestaña (ajuste `tituloComparar`).
+- **Buscar por fecha:** al pasar el ratón por una línea, la fecha sale como se escribe en la búsqueda (AA/MM/DD); antes salía al revés (DD/MM/AA). Si se escribe una fecha futura, avisa de que el año va primero.
+
 ## 1.25.0
 
 - **Comparar fuentes:** con «Compare with Production» y «Compare with Revision», la pestaña dice de dónde sale cada lado, en el mismo orden que los paneles: «MYPGM: PRODLIB/QRPGSRC ↔ DEVLIB/QRPGSRC». Con una revisión, también la fecha en que se guardó. Antes los dos lados llevaban el mismo nombre y no se distinguían.

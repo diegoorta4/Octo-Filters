@@ -7,9 +7,10 @@
  * (member:). This module fills that gap:
  *   1. Finds library/file/member for an Octo document:
  *      - normal tab:  octofs:/LIBRARY\FILE\MEMBER.TYPE
- *      - compare tab: octofs:/MEMBER.TYPE (name only), resolved from another
- *        open Octo tab of the same member or from Octo's own saved source
- *        identities, only when the match is unique.
+ *      - compare tab: octofs:/MEMBER.TYPE (name only), resolved from the tab
+ *        title Octo-Filters sets («MBR: LIB/FILE ↔ LIB/FILE», both sides) or,
+ *        without it, from another open Octo tab of the same member or from
+ *        Octo's own saved source identities, only when the match is unique.
  *   2. Reads SRCDAT and SRCDTA of the member through the Code for IBM i
  *      connection (read only: OVRDBF + SELECT + DLTOVR, as Code for IBM i does).
  *   3. Matches member lines to editor lines (line diff): matching lines keep
@@ -71,6 +72,7 @@ const SEARCH = isSpanish
       badDate: 'Fecha no válida: AA/MM/DD, AAAA/MM/DD o AAMMDD',
       badRange: 'La fecha «hasta» es anterior a «desde»',
       readsAs: 'Se entiende:',
+      future: 'Fecha futura: el año va primero (AA/MM/DD).',
       onlyOcto: 'La búsqueda por fecha es para los fuentes abiertos desde Octo.',
       datesOff: 'Las fechas de línea están ocultas.',
       showDates: 'Mostrar fechas',
@@ -102,6 +104,7 @@ const SEARCH = isSpanish
       badDate: 'Invalid date: YY/MM/DD, YYYY/MM/DD or YYMMDD',
       badRange: 'The «to» date is before the «from» date',
       readsAs: 'Read as:',
+      future: 'Future date: the year goes first (YY/MM/DD).',
       onlyOcto: 'Search by date works in sources opened from Octo.',
       datesOff: 'Line dates are hidden.',
       showDates: 'Show dates',
@@ -144,6 +147,25 @@ function nameOnlyFromUri(uri) {
   if (parts.length !== 1 || !IBMI_NAME.test(stripType(parts[0].toUpperCase()))) return undefined;
   return parts[0].toUpperCase();
 }
+
+/**
+ * Members of both sides of a compare tab, from the title set by patcher.compareTitle:
+ * 'MBR: LIB/FILE[(MBR)][ (DD/MM/YYYY)] ↔ LIB/FILE'. A side that is not a member is undefined.
+ * @param {string} label
+ */
+function membersFromTitle(label) {
+  const m = /^([^:\s]+): (.+) \u2194 (.+)$/.exec(label || '');
+  if (!m) return {};
+  const side = (text) => {
+    const p = /^([^/\s()]+)\/([^/\s()]+?)(?:\(([^()\s]+)\))?(?: \(\d\d\/\d\d\/\d{4}\))?$/.exec(text);
+    if (!p) return undefined;
+    const [lib, file, mbr] = [p[1], p[2], p[3] || m[1]].map((n) => n.toUpperCase());
+    return [lib, file, mbr].every((n) => IBMI_NAME.test(n)) ? { lib, file, mbr } : undefined;
+  };
+  return { left: side(m[2]), right: side(m[3]) };
+}
+
+const labelOf = (m) => `${m.lib}/${m.file}(${m.mbr})`;
 
 function stripType(name) {
   const dot = name.lastIndexOf('.');
@@ -247,9 +269,9 @@ function today() {
     .join('');
 }
 
-/** YYMMDD → DD/MM/YY for the hover text. */
+/** YYMMDD → YY/MM/DD for the hover text: same order as the search by date, so it can be typed as seen. */
 function readable(srcdat) {
-  return `${srcdat.slice(4, 6)}/${srcdat.slice(2, 4)}/${srcdat.slice(0, 2)}`;
+  return `${srcdat.slice(0, 2)}/${srcdat.slice(2, 4)}/${srcdat.slice(4, 6)}`;
 }
 
 /**
@@ -413,12 +435,33 @@ function activateLineDates(context, options = {}) {
     return identities;
   }
 
+  /** Member of a name-only document from the title of its compare tab (the active one first), if unique. */
+  function memberFromTab(doc) {
+    const uri = doc.uri.toString();
+    const found = [];
+    for (const group of vscode.window.tabGroups.all) {
+      for (const tab of group.tabs) {
+        if (!(tab.input instanceof vscode.TabInputTextDiff)) continue;
+        const isLeft = tab.input.original.toString() === uri;
+        if (!isLeft && tab.input.modified.toString() !== uri) continue;
+        const m = membersFromTitle(tab.label)[isLeft ? 'left' : 'right'];
+        if (!m) continue;
+        const member = { ...m, name: nameOnlyFromUri(doc.uri), readOnly: isLeft };
+        if (tab.isActive && group.isActive) return member;
+        found.push(member);
+      }
+    }
+    return new Set(found.map((m) => `${m.lib}/${m.file}/${m.mbr}`)).size === 1 ? found[0] : undefined;
+  }
+
   /** Resolves a name-only (compare view) Octo document to a member, if unique. */
   function memberFromName(doc) {
     const name = nameOnlyFromUri(doc.uri);
     if (!name) return undefined;
+    const fromTab = memberFromTab(doc);
+    if (fromTab) return fromTab;
     const mbr = stripType(name);
-    // Left side of Octo's compare (MBRCMP.TYPE next to MBR.TYPE): another environment, no member to read.
+    // Left side of Octo's compare (MBRCMP.TYPE next to MBR.TYPE) without title: another environment, member unknown.
     if (mbr.endsWith(COMPARE_SUFFIX)) {
       const base = mbr.slice(0, -COMPARE_SUFFIX.length) + name.slice(mbr.length);
       if (vscode.workspace.textDocuments.some((d) => nameOnlyFromUri(d.uri) === base)) return undefined;
@@ -460,7 +503,10 @@ function activateLineDates(context, options = {}) {
     if (doc.uri.scheme !== OCTO_SCHEME) return;
     const key = doc.uri.toString();
     const previous = cache.get(key);
-    if (!force && previous) return; // 'noData' is not retried until Code for IBM i connects again
+    // Octo reuses the same name-only URI for every comparison of a member: read again if the tab is now another one.
+    const fromTab = previous && nameOnlyFromUri(doc.uri) ? memberFromTab(doc) : undefined;
+    const moved = !!fromTab && previous.label !== labelOf(fromTab);
+    if (!force && previous && !moved) return; // 'noData' is not retried until Code for IBM i connects again
     const conn = connection();
     if (!conn) { // retried on connect or when the editor becomes visible again
       logOnce('noconn', 'Code for IBM i is not connected: no dates until it connects.');
@@ -468,12 +514,14 @@ function activateLineDates(context, options = {}) {
     }
     const m = memberFromUri(doc.uri) || memberFromName(doc);
     if (!m) {
-      if (!nameOnlyFromUri(doc.uri)) logOnce('uri:' + key, `Not a source member, skipped: ${key}`);
+      // A compare tab may get its title later: not kept, so it is tried again.
+      if (nameOnlyFromUri(doc.uri)) return;
+      logOnce('uri:' + key, `Not a source member, skipped: ${key}`);
       cache.set(key, { state: 'noData' });
       return;
     }
-    const label = `${m.lib}/${m.file}(${m.mbr})`;
-    cache.set(key, { ...(previous || {}), state: 'loading' });
+    const label = labelOf(m);
+    cache.set(key, { ...(moved ? {} : previous), state: 'loading', label });
     try {
       const base = await readMember(conn, m);
       if (doc.isClosed) return; // closed while reading: nothing to keep
@@ -481,15 +529,15 @@ function activateLineDates(context, options = {}) {
       const matched = datesFor(base, current).filter((d) => d !== null).length;
       if (!doc.isDirty && base.lines.length && matched / Math.max(base.lines.length, current.length) < MIN_MATCH) {
         log(`${label}: the member does not match the editor (${matched} of ${current.length} lines). Connected to another system?`);
-        cache.set(key, { state: 'noData' });
+        cache.set(key, { state: 'noData', label });
       } else {
-        cache.set(key, { state: 'ok', ...base });
+        cache.set(key, { state: 'ok', ...base, label, readOnly: !!m.readOnly });
         log(`${label}: ${base.dates.length} dates read.`);
       }
     } catch (e) {
       if (doc.isClosed) return;
       log(`${label}: could not read the dates: ${errorText(e)}`);
-      cache.set(key, { state: 'noData' });
+      cache.set(key, { state: 'noData', label });
     }
     paintDocument(doc);
   }
@@ -504,7 +552,9 @@ function activateLineDates(context, options = {}) {
     if (!data || data.state === 'noData' || !data.lines) return undefined;
     const kept = memo.get(key);
     if (kept && kept.version === doc.version && kept.data === data) return kept.dates;
-    const dates = datesFor(data, linesOf(doc.getText()));
+    let dates = datesFor(data, linesOf(doc.getText()));
+    // Left side of a comparison: nobody edits it, so an unmatched line has no known date (not "today").
+    if (data.readOnly) dates = dates.map((d) => d ?? '000000');
     memo.set(key, { version: doc.version, data, dates });
     return dates;
   }
@@ -622,6 +672,9 @@ function activateLineDates(context, options = {}) {
         const n = parseDate(text);
         if (!n) return SEARCH.badDate;
         if (after && n < after) return SEARCH.badRange;
+        if (n > fullDate(today())) {
+          return { message: `${SEARCH.readsAs} ${longDate(n)}. ${SEARCH.future}`, severity: vscode.InputBoxValidationSeverity.Warning };
+        }
         return { message: `${SEARCH.readsAs} ${longDate(n)}`, severity: vscode.InputBoxValidationSeverity.Info };
       },
     });
@@ -777,12 +830,16 @@ function activateLineDates(context, options = {}) {
     if (!data || data.state !== 'ok' || !data.lines) return;
     const current = linesOf(doc.getText());
     const todayDate = today();
-    cache.set(key, { state: 'ok', lines: current, dates: datesFor(data, current).map((d) => d ?? todayDate) });
+    cache.set(key, { ...data, lines: current, dates: datesFor(data, current).map((d) => d ?? todayDate) });
     paintDocument(doc);
   }
 
   context.subscriptions.push(
     vscode.window.onDidChangeVisibleTextEditors(() => refreshVisible()),
+    // The compare tab (and its title) may arrive after its editors.
+    vscode.window.tabGroups.onDidChangeTabs((e) => {
+      if ([...e.opened, ...e.changed].some((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified.scheme === OCTO_SCHEME)) refreshVisible();
+    }),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (e.document.uri.scheme !== OCTO_SCHEME || !e.contentChanges.length) return;
       schedule('paint:' + e.document.uri.toString(), 250, () => paintDocument(e.document));
@@ -836,4 +893,4 @@ function activateLineDates(context, options = {}) {
   refreshVisible();
 }
 
-module.exports = { activateLineDates, memberFromUri, nameOnlyFromUri, matchLines, parseDate, fullDate, meets };
+module.exports = { activateLineDates, memberFromUri, nameOnlyFromUri, membersFromTitle, matchLines, parseDate, fullDate, meets };

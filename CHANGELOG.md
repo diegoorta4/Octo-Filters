@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.25.0
+
+- **Comparar fuentes:** con «Compare with Production» y «Compare with Revision», la pestaña dice de dónde sale cada lado, en el mismo orden que los paneles: «MYPGM: PRODLIB/QRPGSRC ↔ DEVLIB/QRPGSRC». Con una revisión, también la fecha en que se guardó. Antes los dos lados llevaban el mismo nombre y no se distinguían.
+- Se nota tras recargar la ventana. Se puede desactivar con el ajuste `tituloComparar`.
+
 ## 1.24.0
 
 - **Tonos por nivel activados por defecto:** sin tocar nada, los grupos de debajo y los fuentes salen con el color de su entorno, cada nivel más claro.

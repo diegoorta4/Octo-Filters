@@ -283,6 +283,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.tareasPorPagina` | Tareas que Octo pide de una vez en la lista de tareas. Experimental. 0 (por defecto) = como Octo, 50 por página. El servidor rechazó 200, 999 y 1000: si pruebas otro valor y la lista sale vacía, vuelve a 0 |
 | `octoFilters.botonesGrupo` | Botones Checkout, Promote, Move y Add to Build Queue en las cabeceras de grupo de Solutions, e icono de Add to Build Queue en cada fuente (activado por defecto) |
 | `octoFilters.ordenarBuildQueue` | Build Queue: ordenar pinchando en la cabecera de las columnas (activado por defecto) |
+| `octoFilters.tituloComparar` | Comparar fuentes: la pestaña dice la biblioteca y el fichero de cada lado (activado por defecto) |
 | `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |
 | `octoFilters.tonosPorNivel` | Tonos por nivel: los grupos de debajo y los fuentes toman el color de su grupo principal, cada nivel un poco más claro. Activado por defecto |

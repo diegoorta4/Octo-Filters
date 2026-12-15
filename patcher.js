@@ -75,7 +75,9 @@ function apply(octoDir, js, config) {
   try { bq = removeBuildQueueHook(octoDir); } catch (e) { /* sigue con el HTML */ }
   let docs = 'unchanged';
   try { docs = setDocsHook(octoDir, !(config && config.editorBuildQueue === false)); } catch (e) { /* sigue con el HTML */ }
-  if (next === html) { return paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'applied' : 'unchanged'; }
+  let cmp = 'unchanged';
+  try { cmp = setCompareTitle(octoDir, !(config && config.compareTitle === false)); } catch (e) { /* sigue con el HTML */ }
+  if (next === html) { return cmp === 'applied' || paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'applied' : 'unchanged'; }
   fs.writeFileSync(f, next, 'utf8');
   return 'applied';
 }
@@ -88,9 +90,11 @@ function remove(octoDir) {
   try { bq = removeBuildQueueHook(octoDir); } catch (e) { /* sigue con el HTML */ }
   let docs = 'unchanged';
   try { docs = setDocsHook(octoDir, false); } catch (e) { /* sigue con el HTML */ }
+  let cmp = 'unchanged';
+  try { cmp = setCompareTitle(octoDir, false); } catch (e) { /* sigue con el HTML */ }
   const f = path.join(octoDir, INJECTION_FILE);
   const html = fs.readFileSync(f, 'utf8');
-  if (!hasAnyMarker(html)) { return paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'removed' : 'absent'; }
+  if (!hasAnyMarker(html)) { return cmp === 'applied' || paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'removed' : 'absent'; }
   fs.writeFileSync(f, strip(html).replace(/\s+$/, '') + '\n', 'utf8');
   return 'removed';
 }
@@ -248,8 +252,130 @@ function setDocsHook(octoDir, on) {
   return 'applied';
 }
 
+// ---- Título de la pestaña al comparar («Compare with Production / Revision») -------
+// Octo abre la comparación de VS Code sin título y con el mismo nombre a los dos lados, y al
+// editor solo le pasa el texto del fuente de la izquierda, no de dónde sale. Se añade:
+//   1. main*.js (la vista): al leer el fuente de la izquierda se apunta su biblioteca, fichero
+//      y miembro, y viajan junto al texto (octoFiltersLeft).
+//      El asistente de revisiones se abre con un enlace sin la biblioteca del fuente de la
+//      tarea, y sin ella Octo no sabe la ruta de la derecha: se añade al enlace
+//      (octoFiltersSource) y viaja igual (octoFiltersRight). Solo para el título: la
+//      solución que usa Octo para guardar no se toca.
+//   2. dist/extension.js: con eso y la ruta del fuente de la derecha, el título de vscode.diff.
+// Todo son inserciones entre /*OCTO-FILTERS:CMP*/ y /*OCTO-FILTERS:CMP-END*/: se quita borrándolas.
+// Si a la extensión no le llega el dato (vista abierta sin recargar), Octo queda como siempre.
+const CMP_BEGIN = '/*OCTO-FILTERS:CMP*/';
+const CMP_END = '/*OCTO-FILTERS:CMP-END*/';
+const CMP_STRIP = /\/\*OCTO-FILTERS:CMP\*\/[\s\S]*?\/\*OCTO-FILTERS:CMP-END\*\//g;
+const CMP_PROD_RE = /const ([\w$]+)=[\w$]+\.records\[0\],[\w$]+=yield [\w$]+\.getSourceFileContent\([\w$]+\.convertObjectOrDetailToSolution\(\1\)\);/;
+const CMP_REV_RE = /fetchDumpSourceFileContent=\([\w$]+,([\w$]+),[\w$]+\)=>\{/;
+const CMP_LINK_RE = /static buildCompareWithRevisionUrl=\(([\w$]+),[\w$]+,[\w$]+\)=>\{[\s\S]{0,900}?\.set\([\w$]+\.REVEAL_SOLUTION,[\w$]+\)/g;
+const CMP_OPEN_RE = /([\w$]+)\.get\([\w$]+\.OBJECT_LIBRARY\)\?\?void 0;(?=let ([\w$]+)=new [\w$]+;\2\.setApplicationCode\([\s\S]{0,400}?\.solution=\2,[\w$]+\._fetchDumpedSources\(\))/;
+const CMP_SEND_RE = /\{\[[\w$]+\.COMPARE_SOURCE_CODE\]:[\w$]+(?=\})/g;
+const CMP_RECV_RE = /let [\w$]+=([\w$]+)\.properties\.get\(([\w$.]+\.KEY_TDOMS_COMPARE_SOURCE_CODE)\)\?\.get\([\w$.]+\.COMPARE_SOURCE_CODE\)\?\?void 0;/;
+const CMP_DIFF_RE = /\{fileId:([\w$]+),fileName:[\w$]+\}=this\.getSourceFileIdentity\([^)]*\)[\s\S]{0,1200}?"vscode\.diff",[\w$]+\.fileUri,[\w$]+\.fileUri(?=\))/;
+
+/** Origen del fuente de la izquierda: 'LIB/FICH/MIEMBRO[|AAAAMMDD]' o ruta IFS. Se copia tal cual en la vista de Octo. */
+function compareLeft(o, revision) {
+  try {
+    const g = (n) => String((typeof o[n] === 'function' && o[n]()) || '').trim();
+    if (revision) {
+      const d = g('getSaveDate').padStart(7, '0');
+      const date = /^[01]\d{6}$/.test(d) && +d ? '|' + (19 + +d[0]) + d.slice(1) : '';
+      const member = [g('getSaveSourceLibrary'), g('getSourceFile'), g('getSaveSourceMember')];
+      return (member.every(Boolean) ? member.join('/') : g('getSaveSourceLibrary') || '?') + date;
+    }
+    if (g('getIFSDirectoryCode')) { return g('getIFSDirectoryCode') + g('getIFSObjectCode'); }
+    const source = [g('getSourceLibrary'), g('getSourceFile'), g('getSourceMember')];
+    return (source.every(Boolean) ? source : [g('getObjectLibrary'), g('getObjectCode'), g('getMemberCode')]).join('/');
+  } catch (e) { return '?'; }
+}
+
+/** Fuente de la tarea (derecha): 'LIB/FICH/MIEMBRO', ruta IFS o '' si faltan datos. Se copia tal cual en la vista de Octo. */
+function compareRight(o) {
+  try {
+    const g = (n) => String((typeof o[n] === 'function' && o[n]()) || '').trim();
+    if (g('getIFSDirectoryCode')) { return g('getIFSDirectoryCode') + g('getIFSObjectCode'); }
+    const p = g('getMemberCode')
+      ? [g('getObjectLibrary'), g('getObjectCode'), g('getMemberCode')]
+      : [g('getSourceLibrary'), g('getSourceFile'), g('getSourceMember')];
+    return p.every(Boolean) ? p.join('/') : '';
+  } catch (e) { return ''; }
+}
+
+/** Título de la comparación, o undefined (el de Octo). Se copia tal cual en dist/extension.js. */
+function compareTitle(left, right) {
+  try {
+    if (!left || !right) { return undefined; }
+    const split = (s) => {
+      const p = s.split(/[\\/]/);
+      return p.length === 3 && p[0] ? { where: p[0] + '/' + p[1], mbr: p[2] } : { where: s };
+    };
+    const at = left.split('|');
+    const d = at[1] ? ' (' + at[1].slice(6) + '/' + at[1].slice(4, 6) + '/' + at[1].slice(0, 4) + ')' : '';
+    const r = split(right);
+    if (!r.mbr) { return (left === '-' ? '(sin fuente)' : at[0] + d) + ' \u2194 ' + right; }
+    r.mbr = r.mbr.replace(/\.[^.]*$/, '');
+    const l = split(at[0]);
+    const from = left === '-' ? '(sin fuente)' : l.mbr && l.mbr !== r.mbr ? l.where + '(' + l.mbr + ')' : l.where;
+    return r.mbr + ': ' + from + d + ' \u2194 ' + r.where;
+  } catch (e) { return undefined; }
+}
+
+/** Inserta code justo detrás de lo que encuentra re (que no es global). null si no está. */
+function insertAfter(src, re, code) {
+  const m = re.exec(src);
+  if (!m) { return null; }
+  const at = m.index + m[0].length;
+  return src.slice(0, at) + CMP_BEGIN + code(m) + CMP_END + src.slice(at);
+}
+
+/** main*.js con el origen de la izquierda añadido, o null si el código de Octo es otro. */
+function compareView(src) {
+  const note = (v, revision) => 'window.__octoFiltersLeft=(' + compareLeft + ')(' + v + ',' + revision + ');';
+  let out = insertAfter(src, CMP_PROD_RE, (m) => note(m[1], false));
+  out = out && insertAfter(out, CMP_REV_RE, (m) => note(m[1], true));
+  // Si el enlace no trae el fuente (p. ej. uno copiado), al menos la biblioteca del objeto.
+  out = out && insertAfter(out, CMP_OPEN_RE, (m) => 'window.__octoFiltersRight=' + m[1] + '.get("octoFiltersSource")||' + m[1] + '.get("objectLibrary")||"";');
+  if (!out || out.search(CMP_SEND_RE) < 0 || out.search(CMP_LINK_RE) < 0) { return null; }
+  out = out.replace(CMP_LINK_RE, (m, sol) => m + CMP_BEGIN +
+    '.set("octoFiltersSource",encodeURIComponent((' + compareRight + ')(' + sol + ')||window.__octoFiltersRight||""))' + CMP_END);
+  // '-': no se leyó ningún fuente (no hay versión en producción). Se gasta al enviarlo.
+  return out.replace(CMP_SEND_RE, (m) => m + CMP_BEGIN +
+    ',octoFiltersLeft:(()=>{const v=window.__octoFiltersLeft||"-";window.__octoFiltersLeft=void 0;return v})(),octoFiltersRight:window.__octoFiltersRight||""' + CMP_END);
+}
+
+/** dist/extension.js con el título en vscode.diff, o null si el código de Octo es otro. */
+function compareExtension(src) {
+  const out = insertAfter(src, CMP_RECV_RE, (m) => {
+    const read = (key) => m[1] + '.properties.get(' + m[2] + ')?.get("' + key + '")';
+    return 'const __octoFiltersLeft=' + read('octoFiltersLeft') + ',__octoFiltersRight=' + read('octoFiltersRight') + ';';
+  });
+  return out && insertAfter(out, CMP_DIFF_RE, (m) => ',(' + compareTitle + ')(__octoFiltersLeft,' + m[1] + '||__octoFiltersRight)');
+}
+
+/**
+ * Pone (on) o quita el título de la comparación. Devuelve 'applied', 'unchanged' o
+ * 'notfound' (versión de Octo con otro código). Se nota tras recargar la ventana.
+ */
+function setCompareTitle(octoDir, on) {
+  let views = 0, changed = false;
+  const patch = (f, fn) => {
+    const src = fs.readFileSync(f, 'utf8');
+    const clean = src.replace(CMP_STRIP, '');
+    const next = on ? fn(clean) : clean;
+    const out = next === null ? clean : next;
+    if (out !== src) { fs.writeFileSync(f, out, 'utf8'); changed = true; }
+    return next !== null;
+  };
+  for (const f of mainFiles(octoDir)) { if (patch(f, compareView)) { views++; } }
+  const ext = path.join(octoDir, EXT_FILE);
+  const found = fs.existsSync(ext) && patch(ext, compareExtension) && views > 0;
+  return changed ? 'applied' : found ? 'unchanged' : 'notfound';
+}
+
 function isApplied(octoDir) {
   try { return fs.readFileSync(path.join(octoDir, INJECTION_FILE), 'utf8').indexOf(BEGIN) >= 0; } catch (e) { return false; }
 }
 
-module.exports = { findOctoDirs, apply, remove, isApplied, strip, buildBlock, setTaskPageSize, PAGE_RES, setLoadAllTasks, LOADALL_RE, removeBuildQueueHook, setDocsHook, INJECTION_FILE, BEGIN, END };
+module.exports = { findOctoDirs, apply, remove, isApplied, strip, buildBlock, setTaskPageSize, PAGE_RES, setLoadAllTasks, LOADALL_RE, removeBuildQueueHook, setDocsHook, setCompareTitle, compareLeft, compareRight, compareTitle, INJECTION_FILE, BEGIN, END };

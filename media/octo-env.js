@@ -63,6 +63,14 @@
   var COLORIZE = CFG.colorize !== false;
   var GROUP_TRANSFER = CFG.groupTransfer !== false;   // Checkout / Promote buttons on Solutions groups
   var COMPACT_CARDS = CFG.compactCards !== false;     // Solutions: one line per source
+  // Shades by level: sub-groups and sources take the colour of their top group, lighter each level.
+  var CASCADE = CFG.cascadeColors === true;
+  var SHADE_STEP = 0.3;
+  /** Lightening per level for a group / environment: its own «aclarado» (0-1) or the default. */
+  function shadeStep(i) {
+    var v = i && typeof i.shade === 'number' ? i.shade : NaN;
+    return v >= 0 && v <= 1 ? v : SHADE_STEP;
+  }
   // Solutions are always grouped by environment and, inside, by exact Octo type (*PGM.RPGLE...).
   var SOL_GROUP = 'env,otype';
 
@@ -186,7 +194,7 @@
 
   function envInfo(name) {
     for (var i = 0; i < ENVIRONMENTS.length; i++) {
-      if (ENVIRONMENTS[i].name === name) { return { idx: i, color: ENVIRONMENTS[i].color, label: ENVIRONMENTS[i].label }; }
+      if (ENVIRONMENTS[i].name === name) { return { idx: i, color: ENVIRONMENTS[i].color, label: ENVIRONMENTS[i].label, shade: ENVIRONMENTS[i].aclarado }; }
     }
     return { idx: ENVIRONMENTS.length, color: UNKNOWN_COLOR, label: '' };
   }
@@ -914,6 +922,11 @@
     var cls = 'oeg-group oeg-l' + level + (state.collapsed[path] ? ' oeg-collapsed' : '') + (hidden ? ' oeg-hidden' : '');
     if (g.className !== cls) { g.className = cls; }
     var gc = info(dim, value).color;
+    if (CASCADE && level > 0) {
+      var top = String(path).split('/')[0], eq = top.indexOf('=');
+      var ti = info(top.slice(0, eq), top.slice(eq + 1));
+      gc = lighten(ti.color, Math.min(1, shadeStep(ti) * level));
+    }
     g.style.setProperty('--oeg-c', gc);
     g.style.setProperty('--oeg-on-fg', textOn(gc));   // text of a button filled with gc (hover / confirm)
     var t = cell.querySelector('.oeg-gtitle'), text = caption(dim, value, '  —  ') + '  (' + n + ')';
@@ -1202,7 +1215,8 @@
 
   function paint(el, valEl, env) {
     if (!COLORIZE) { return; }
-    var color = envInfo(env).color;
+    var ei = envInfo(env), color = ei.color;
+    if (CASCADE) { color = lighten(color, Math.min(1, shadeStep(ei) * 2)); }
     el.style.setProperty('--oeg-c', color);
     valEl.classList.add('oeg-envval');
     valEl.style.setProperty('--oeg-c', color);
@@ -1810,6 +1824,14 @@
   function luminance(c) { return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; }
 
   /** Black or white text, whichever reads better on the given colour. */
+  /** color mixed with white: f = 0 the same, 1 white. Returns #rrggbb (or color if unreadable). */
+  function lighten(color, f) {
+    var c = parseColor(color);
+    if (!c) { return color; }
+    var h = function (v) { var x = Math.round(v + (255 - v) * f).toString(16); return x.length < 2 ? '0' + x : x; };
+    return '#' + h(c[0]) + h(c[1]) + h(c[2]);
+  }
+
   function textOn(color) {
     var c = parseColor(color);
     return c && luminance(c) > 0.6 ? '#111111' : '#ffffff';

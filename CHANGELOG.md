@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.23.0
+
+- **Tonos por nivel** (ajuste `tonosPorNivel`, desactivado por defecto): los grupos de debajo y los fuentes toman el color de su grupo principal, cada nivel un poco más claro. Por ejemplo, Desarrollo en azul, el tipo en azul claro y los fuentes más claro aún.
+- Cada entorno admite el valor opcional `aclarado` (de 0 a 1, por defecto 0.3) para decidir cuánto se aclara su color en cada nivel.
+
 ## 1.22.1
 
 - Ajustes internos; sin cambios en el uso.

@@ -30,7 +30,8 @@ function settings() {
       tasksLoadAll: c.get('tareasCargarTodas', true),
       groupTransfer: c.get('botonesGrupo', true),
       compactCards: c.get('fuentesEnUnaLinea', true),
-      buildQueueSort: c.get('ordenarBuildQueue', true)
+      buildQueueSort: c.get('ordenarBuildQueue', true),
+      cascadeColors: c.get('tonosPorNivel', false)
     }
   };
 }

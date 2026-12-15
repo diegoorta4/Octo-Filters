@@ -273,7 +273,7 @@ español o en inglés, según el idioma de VS Code:
 
 | Ajuste | Para qué |
 |--------|----------|
-| `octoFilters.entornos` | Entornos: código, etiqueta, color y orden de los grupos |
+| `octoFilters.entornos` | Entornos: código, etiqueta, color y orden de los grupos. Opcional `aclarado` (0-1): cuánto se aclara su color en cada nivel con «tonos por nivel» (por defecto 0.3) |
 | `octoFilters.tipos` | Categorías de tipo: nombre, color y qué atributos o tipos de objeto incluye |
 | `octoFilters.apps` | Aplicaciones de la lista de tareas: código, color y orden |
 | `octoFilters.tareasOrdenarPorDefecto` | Estado inicial de la casilla «Ordenar y filtrar» de la lista de tareas |
@@ -285,6 +285,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.ordenarBuildQueue` | Build Queue: ordenar pinchando en la cabecera de las columnas (activado por defecto) |
 | `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |
+| `octoFilters.tonosPorNivel` | Tonos por nivel: los grupos de debajo y los fuentes toman el color de su grupo principal, cada nivel un poco más claro. Desactivado por defecto |
 | `octoFilters.filtrosActivosPorDefecto` | Estado inicial de la casilla «Filtros y agrupación» |
 | `octoFilters.colorTexto` | Color del texto de la barra y de las cabeceras. `auto` (por defecto): negro con tema claro y blanco con tema oscuro. También admite un color fijo |
 | `octoFilters.fechasLinea` | Fechas de línea (SRCDAT) en los fuentes abiertos desde Octo (activado por defecto). Necesita Code for IBM i |

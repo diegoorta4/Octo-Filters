@@ -182,8 +182,10 @@ En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *
     conectado a la misma máquina. Sin él no se ve nada (y no hace falta para lo demás).
   - Las fechas se leen una vez, al abrir el fuente, y nunca después de guardar (una lectura en ese
     momento choca con el guardado de Octo).
-  - En la comparación de Octo llevan fechas los dos lados. La biblioteca se toma del título de la
-    pestaña, así que hace falta el ajuste `tituloComparar` (activado por defecto).
+  - Al comparar con producción llevan fechas los dos lados; al comparar con una revisión, el de la
+    tarea (si lo guardado en la revisión no coincide con lo que enseña Octo, ese lado sale sin
+    fechas). La biblioteca se toma del título de la pestaña, así que hace falta el ajuste
+    `tituloComparar` (activado por defecto).
   - Se encienden y apagan con **Octo-Filters: mostrar/ocultar fechas de línea** (Mayús+Alt+F2), o con
     **Mostrar/Ocultar Fecha** en el menú del botón derecho del editor.
 - **Buscar por fecha:** como F14 «Opciones de búsqueda» → «Buscar por fecha» del editor 5250.

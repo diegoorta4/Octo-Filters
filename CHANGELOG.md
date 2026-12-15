@@ -2,7 +2,7 @@
 
 ## 1.26.0
 
-- **Fechas de línea al comparar:** con «Compare with Production» y «Compare with Revision» salen las fechas en los dos lados. Antes, si el fuente no estaba abierto también en otra pestaña, «Mostrar/Ocultar Fecha» no hacía nada, porque Octo no dice de qué biblioteca es cada lado. Ahora se toma del título de la pestaña (ajuste `tituloComparar`).
+- **Fechas de línea al comparar:** con «Compare with Production» salen las fechas en los dos lados, y con «Compare with Revision», en el de la tarea (la revisión guardada puede salir sin fechas). Antes, si el fuente no estaba abierto también en otra pestaña, «Mostrar/Ocultar Fecha» no hacía nada, porque Octo no dice de qué biblioteca es cada lado. Ahora se toma del título de la pestaña (ajuste `tituloComparar`).
 - **Buscar por fecha:** al pasar el ratón por una línea, la fecha sale como se escribe en la búsqueda (AA/MM/DD); antes salía al revés (DD/MM/AA). Si se escribe una fecha futura, avisa de que el año va primero.
 
 ## 1.25.0

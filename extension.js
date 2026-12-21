@@ -30,6 +30,7 @@ function settings() {
       tasksLoadAll: c.get('tareasCargarTodas', true),
       groupTransfer: c.get('botonesGrupo', true),
       compactCards: c.get('fuentesEnUnaLinea', true),
+      compactTasks: c.get('tareasEnUnaLinea', true),
       buildQueueSort: c.get('ordenarBuildQueue', true),
       compareTitle: c.get('tituloComparar', true),
       cascadeColors: c.get('tonosPorNivel', true)

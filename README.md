@@ -287,6 +287,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.botonesGrupo` | Botones Checkout, Promote, Move y Add to Build Queue en las cabeceras de grupo de Solutions, e icono de Add to Build Queue en cada fuente (activado por defecto) |
 | `octoFilters.ordenarBuildQueue` | Build Queue: ordenar pinchando en la cabecera de las columnas (activado por defecto) |
 | `octoFilters.tituloComparar` | Comparar fuentes: la pestaña dice la biblioteca y el fichero de cada lado (activado por defecto) |
+| `octoFilters.tareasEnUnaLinea` | Lista de tareas: cada tarea en una línea: título y «[APP ESTADO PROGRAMADOR]», sin la línea App / Status / Programmer (activado por defecto) |
 | `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |
 | `octoFilters.tonosPorNivel` | Tonos por nivel: los grupos de debajo y los fuentes toman el color de su grupo principal, cada nivel un poco más claro. Activado por defecto |

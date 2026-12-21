@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.27.0
+
+- **Tareas en una línea:** en la lista de tareas desaparece la línea «App / Status / Programmer» y, al lado del título, sale «[APP ESTADO PROGRAMADOR]»: la aplicación en su color, el estado en el color de su entorno (PRG azul, TESTC amarillo, TMP naranja…) y el programador en el color del título, que sigue al tema claro u oscuro. Los iconos de esa línea (por ejemplo, el de tarea con ficheros) pasan detrás y funcionan igual. Se puede desactivar con el ajuste `tareasEnUnaLinea`.
+
 ## 1.26.0
 
 - **Fechas de línea al comparar:** con «Compare with Production» salen las fechas en los dos lados, y con «Compare with Revision», en el de la tarea (la revisión guardada puede salir sin fechas). Antes, si el fuente no estaba abierto también en otra pestaña, «Mostrar/Ocultar Fecha» no hacía nada, porque Octo no dice de qué biblioteca es cada lado. Ahora se toma del título de la pestaña (ajuste `tituloComparar`).

@@ -63,6 +63,7 @@
   var COLORIZE = CFG.colorize !== false;
   var GROUP_TRANSFER = CFG.groupTransfer !== false;   // Checkout / Promote buttons on Solutions groups
   var COMPACT_CARDS = CFG.compactCards !== false;     // Solutions: one line per source
+  var COMPACT_TASKS = CFG.compactTasks !== false;     // Task list: one line per task
   // Shades by level: sub-groups and sources take the colour of their top group, lighter each level.
   var CASCADE = CFG.cascadeColors !== false;
   var SHADE_STEP = 0.3;
@@ -264,6 +265,11 @@
     // Compact Solutions card: one line «name  LIBRARY  (warning icons)». The Environment / Status /
     // Type line is hidden (environment and type are already the group headers).
     '.oeg-details-off{display:none !important;}',
+    // Compact task line: «F1234 - title  PRG  ZPROG»
+    '.oeg-tinfo{margin-left:8px;white-space:nowrap;}',
+    '.oeg-tinfo .oeg-envval,.oeg-tinfo span{font-weight:inherit !important;font-size:inherit !important;font-family:inherit !important;}',
+    '.oeg-tinfo .oeg-tprog,.oeg-tinfo .oeg-tbr{color:inherit !important;}',
+    '.oeg-ticon{margin-left:6px;cursor:pointer;color:inherit;}',
     '.oeg-loc{margin-left:8px;margin-right:6px;white-space:nowrap;}',
     '.oeg-loc-up .oeg-loc{display:none !important;}',
     // locked source: status and padlock on the name line
@@ -1548,6 +1554,105 @@
     return row && row !== document.body ? row : null;
   }
 
+  /**
+   * One line per task (Work Management): hides the «App / Status / Programmer» line and shows, right
+   * after the task title, «[APP STATUS PROGRAMMER]»: app in its colour, status in its environment
+   * colour, programmer and brackets in the title's own colour (Octo sets it for the theme). Icons of
+   * the hidden line (e.g. «with files») are copied after it; a click on a copy clicks Octo's icon.
+   */
+  function compactTask(task, on, app, prog) {
+    var a = task.querySelector('a');
+    var appVal = labelValue(task, TASK_APP_LABELS);
+    var appLbl = appVal && appVal.previousElementSibling;
+    var info = task.querySelector('.oeg-tinfo');
+    var details = a && appLbl ? topWithout(task, appLbl, a) : null;
+    if (!on || !details || details.contains(a)) {
+      if (info) { info.remove(); }
+      if (a && a.dataset.oegInline) { a.style.removeProperty('display'); a.style.removeProperty('width'); delete a.dataset.oegInline; }
+      Array.prototype.forEach.call(task.querySelectorAll('.oeg-details-off'), function (e) { e.classList.remove('oeg-details-off'); });
+      return;
+    }
+    if (!details.classList.contains('oeg-details-off')) { details.classList.add('oeg-details-off'); }
+    var stVal = labelValue(task, ['status:']);
+    var st = stVal ? norm(stVal.textContent).toUpperCase() : '';
+    // Icons of the hidden line (not the label / value texts).
+    var icons = Array.prototype.filter.call(details.querySelectorAll('i, svg, img'), function (ic) {
+      var p = ic.parentElement;
+      return !(p && String(p.tagName).toLowerCase() === 'svg');
+    });
+    var iconSig = icons.map(function (ic) { return ic.outerHTML; }).join('');
+    var key = app + '|' + st + '|' + prog + '|' + iconSig;
+    if (!info) {
+      info = document.createElement('span');
+      info.className = 'oeg-tinfo';
+      ['pointerdown', 'mousedown', 'mouseup', 'dblclick'].forEach(function (t) {
+        info.addEventListener(t, function (ev) { if (ev.target.closest('.oeg-ticon')) { ev.stopPropagation(); } });
+      });
+    }
+    if (info.dataset.oegKey !== key) {
+      info.dataset.oegKey = key;
+      info.textContent = '';
+      var add = function (text, cls, color) {
+        var e = document.createElement('span');
+        e.className = cls;
+        e.textContent = text;
+        if (color) { e.style.setProperty('--oeg-c', color); }
+        info.appendChild(e);
+        return e;
+      };
+      add('[', 'oeg-tbr');
+      var parts = [];
+      if (app) { parts.push(['oeg-tapp oeg-envval', app, appInfo(app).color]); }
+      if (st) { parts.push(['oeg-tst oeg-envval', st, envInfo(st).color]); }
+      if (prog) { parts.push(['oeg-tprog', prog, null]); }
+      parts.forEach(function (p, i) {
+        if (i) { add(' ', 'oeg-tsep'); }
+        add(p[1], p[0], p[2]);
+      });
+      add(']', 'oeg-tbr');
+      icons.forEach(function (ic, i) {
+        var copy = ic.cloneNode(true);
+        if (copy.removeAttribute) { copy.removeAttribute('id'); }
+        var w = document.createElement('span');
+        w.className = 'oeg-ticon';
+        w.title = ic.getAttribute('title') || (ic.closest('[title]') && ic.closest('[title]').getAttribute('title')) || '';
+        w.appendChild(copy);
+        w.addEventListener('click', function (ev) {
+          ev.stopPropagation(); ev.preventDefault();
+          // Octo's own icon, looked up again (Angular may have redrawn it).
+          var d = task.querySelector('.oeg-details-off') || details;
+          var now = Array.prototype.filter.call(d.querySelectorAll('i, svg, img'), function (x) {
+            var pp = x.parentElement; return !(pp && String(pp.tagName).toLowerCase() === 'svg');
+          })[i] || ic;
+          var target = now.closest('button, a, [role=button]') || now;
+          if (target.click) { target.click(); } else { target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); }
+        });
+        info.appendChild(w);
+      });
+      info.title = 'App: ' + (app || '-') + '  ·  Status: ' + (st || '-') + '  ·  Programmer: ' + (prog || '-');
+    }
+    if (a.nextSibling !== info) { a.parentNode.insertBefore(info, a.nextSibling); }
+    // Brackets, programmer and icons: the colour and size of the task title (it follows the theme).
+    // The element that really holds the title text (the link may wrap it in other tags).
+    var nameEl = a;
+    var walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, null);
+    for (var tn = walker.nextNode(); tn; tn = walker.nextNode()) {
+      if (norm(tn.nodeValue) && !(info.contains(tn))) { nameEl = tn.parentElement || a; break; }
+    }
+    var cs = window.getComputedStyle ? getComputedStyle(nameEl) : null;
+    if (cs) {
+      // Same colour, size, weight and font as the title: only app and status keep their colours.
+      ['color', 'fontSize', 'fontWeight', 'fontFamily', 'fontStyle'].forEach(function (k) {
+        if (cs[k] && info.style[k] !== cs[k]) { info.style[k] = cs[k]; }
+      });
+    }
+    // The title link may be a full-width block: inline, so the rest fits beside it.
+    if (!a.dataset.oegInline) {
+      a.dataset.oegInline = '1';
+      a.style.setProperty('display', 'inline-flex', 'important');
+      a.style.setProperty('width', 'auto', 'important');
+    }
+  }
   function processTasks() {
     startOctoProgrammer();
     var lists = new Map();
@@ -1563,6 +1668,7 @@
       }
       var progEl = labelValue(task, TASK_PROG_LABELS);
       var prog = progEl ? norm(progEl.textContent) : '';
+      try { compactTask(task, COMPACT_TASKS, app, prog); } catch (e) { console.warn('[octo-env] task line', e); }
       addToList(lists, task, TASK_SELECTOR, { app: app, prog: prog || '(sin programador)' }, tasks.length === 1);
     });
     if (lists.size) {

@@ -2,7 +2,7 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.26.0",
+  "version": "1.27.0",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",
@@ -306,6 +306,11 @@
           "type": "boolean",
           "default": true,
           "description": "%tituloComparar%"
+        },
+        "octoFilters.tareasEnUnaLinea": {
+          "type": "boolean",
+          "default": true,
+          "description": "%tareasEnUnaLinea%"
         },
         "octoFilters.fuentesEnUnaLinea": {
           "type": "boolean",

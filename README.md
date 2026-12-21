@@ -34,6 +34,12 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
   - **Tipo** (type): `Todos · Pantallas · Programas · Ficheros · Impresos · Otros`
     (all, screens, programs, files, printer files, others).
   - Tick one, several or none (= all) in each row; both rows combine.
+  - Tasks with more than 50 sources: Octo asks for them 50 at a time (the TD/OMS server takes no
+    larger pages) and shows them by pages. The extension asks for every page and joins them in one
+    list, without pager, so each type comes together and filters see the whole task (up to 500).
+    Larger tasks stay by pages: the numbers count the whole task, read from the server; group headers
+    say how many are on this page («*PGM.CLP (3 de 5)»), and a note warns that filtering and grouping
+    only reach the page on screen.
 - **Checkout / Promote / Move / Add to Build Queue per group:** four buttons on every group header.
   - They act on the **ticked** sources of that group (Octo's multi-select checkboxes) or, if none is
     ticked, on **all** visible sources of the group.
@@ -149,6 +155,13 @@ En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *
   - **Tipo:** `Todos · Pantallas · Programas · Ficheros · Impresos · Otros`.
   - En cada fila se pueden marcar uno, varios o ninguno (= Todos). Las dos filas se combinan:
     por ejemplo, *Programas* de *PRG* y *TESTC*.
+  - Tareas con más de 50 fuentes: Octo las pide de 50 en 50 (el servidor de TD/OMS no admite páginas
+    más grandes) y las muestra por páginas. La extensión pide todas las páginas y las junta en una sola
+    lista, sin paginador: cada tipo sale junto y los filtros ven toda la tarea (hasta 500).
+  - Tareas de más de 500: siguen por páginas. Los números cuentan toda la tarea, leída del servidor; las cabeceras de grupo
+    dicen cuántos de ellos hay en esta página («*PGM.CLP (3 de 5)»), y un aviso debajo de
+    la barra recuerda que al filtrar y agrupar solo se ve la página actual. Si una búsqueda o el
+    filtro de Octo reducen la lista, los números son solo de la página, y el aviso lo dice.
 - **Checkout / Promote / Move / Add to Build Queue de un grupo:** cada cabecera de grupo lleva cuatro botones.
   - Actúan sobre los fuentes **marcados** de ese grupo (casillas de la selección múltiple de Octo).
     Si no hay ninguno marcado en el grupo, sobre **todos** los visibles del grupo (respetando los
@@ -345,6 +358,12 @@ las tareas (`dist/octo-app/main*.js`, entre los comentarios `/*OCTO-FILTERS:ALL*
 `/*OCTO-FILTERS:ALL-END*/`): si el script le da un filtro (hay programadores marcados), después de
 la página 1 pide las siguientes, de 50 en 50, y se queda solo con las tareas que lo pasan.
 Se quita borrando ese bloque, al desactivar el ajuste, con «Octo-Filters: quitar» o al desinstalar.
+
+Para contar toda la tarea en Solutions, deja a mano el componente de la lista de soluciones de Octo
+(`dist/octo-app/main*.js`, entre `/*OCTO-FILTERS:SOL*/` y `/*OCTO-FILTERS:SOL-END*/`), para saber
+de qué tarea es; las soluciones las pide el script al servidor, de 50 en 50, como el árbol.
+Además, en esa función, después de la página 1 pide las siguientes y las junta en una sola lista
+(entre `/*OCTO-FILTERS:SALL*/` y `/*OCTO-FILTERS:SALL-END*/`). Se quita igual que lo demás.
 
 Solo si se pone `tareasPorPagina` distinto de 0, cambia además un único número en el código de Octo
 (`dist/octo-app/main*.js`: `recordsPerPage=50` pasa a `recordsPerPage=/*OCTO-FILTERS:50*/N`),

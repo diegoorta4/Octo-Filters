@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.35.0
+
+- **Solutions en una sola lista:** Octo pide las soluciones de una tarea de 50 en 50 (el servidor de TD/OMS no admite páginas más grandes: rechazó 150) y las muestra por páginas, ordenadas por nombre, así que en una tarea grande cada tipo salía repartido (3 CLP en la página 1, otro en la 2 y otro en la 3). Ahora, al abrir la pestaña, se piden todas las páginas y se juntan en una sola lista, sin paginador: los grupos, las pastillas y los filtros ven toda la tarea, como el árbol de la lista de tareas. Hasta 500 soluciones (10 páginas); con más, Octo sigue por páginas.
+- **Tareas de más de 500 soluciones:** siguen por páginas, y en ellas las pastillas de Entorno y Tipo contaban solo la página que se ve («Todos (50)» en una tarea de 101). Ahora cuentan **toda la tarea**: la extensión lee todas sus soluciones del servidor, como el árbol de la lista de tareas. Las cabeceras de grupo dicen cuántos se ven de los que tiene la tarea («*PGM.CLP (3 de 5)»). Debajo sale un aviso: los números son de toda la tarea, pero al filtrar o agrupar solo se ve la página actual. Mientras se leen, o si no se pueden leer (p. ej. con una búsqueda o el filtro de Octo puestos), los números son los de la página y el aviso lo dice.
+
 ## 1.34.0
 
 - **Colores del árbol de fuentes:** nuevo ajuste `octoFilters.arbolColores` para elegir el color del título de la tarea (`tarea`, también su flecha ▸) y de cada nivel de su árbol: `entorno`, `tipo` y `miembro`. Acepta cualquier color CSS (p. ej. `#facc15`); el que se deje vacío toma el color del título de la tarea, como hasta ahora (el de los enlaces del tema). Ejemplo en `settings.json`:

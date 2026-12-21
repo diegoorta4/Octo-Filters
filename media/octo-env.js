@@ -106,7 +106,25 @@
       // Tables (e.g. Components): Octo's «Merge Related Applications» can list a row twice.
       if (bar && bar.dataset.oegTable === '1') { l1.appendChild(dedupeSwitch(this, bar)); }
     },
-    extraSig: function (counts, bar) { return bar && bar.dataset.oegTable === '1' ? [this.state.dedupe, bar.dataset.oegDups] : null; }
+    extraSig: function (counts, bar) {
+      return [bar && bar.dataset.oegTable === '1' ? [this.state.dedupe, bar.dataset.oegDups] : null, bar ? bar.dataset.oegPartial : ''];
+    },
+    // Octo shows the solutions by pages: say what the numbers count and what filtering reaches.
+    extraLines: function (bar) {
+      var p = bar.dataset.oegPartial ? JSON.parse(bar.dataset.oegPartial) : null;
+      if (!p) { return; }
+      var shown = p[0], total = p[1], page = p[2], whole = p[3], loading = p[4];
+      var line = document.createElement('div'); line.className = 'oeg-line';
+      var note = document.createElement('div'); note.className = 'oeg-note';
+      var of = total ? ' (' + shown + ' de ' + total + ')' : '';
+      note.textContent = whole
+        ? 'Los números son de toda la tarea (' + total + '). Octo la muestra por páginas: al filtrar solo se ve la página '
+          + (page || 1) + ' (' + shown + ' elementos).'
+        : 'Octo muestra las soluciones por páginas: los números son solo de esta página' + of + '.'
+          + (loading ? ' Leyendo el resto…' : '');
+      line.appendChild(note);
+      bar.appendChild(line);
+    }
   };
   (function load(state) {
     var saved = readState(SOL.key);
@@ -887,10 +905,20 @@
       bar = container.querySelector(':scope > .oeg-bar');
       if (!bar) { bar = makeBar(); }
     }
+    // Solutions shown by pages: the chips count the whole task (read from the server) and warn
+    // that filtering only reaches the page on screen.
+    var pool = items;
+    var partial = view === SOL && kind === 'card' ? solutionsPartial(container, items.length) : null;
+    if (partial && partial.items) {
+      pool = partial.items;
+      view.dims.forEach(function (d) { counts[d] = {}; });
+      pool.forEach(function (it) { view.dims.forEach(function (d) { counts[d][it.vals[d]] = (counts[d][it.vals[d]] || 0) + 1; }); });
+    }
+    bar.dataset.oegPartial = partial ? JSON.stringify([partial.shown, partial.total, partial.page, !!partial.items, partial.loading]) : '';
     var facet = { total: {}, n: {} };
     view.dims.forEach(function (d) {
       facet.total[d] = 0; facet.n[d] = {};
-      items.forEach(function (it) {
+      pool.forEach(function (it) {
         if (state.enabled && !passes(view, it, counts, d)) { return; }
         facet.total[d]++;
         facet.n[d][it.vals[d]] = (facet.n[d][it.vals[d]] || 0) + 1;
@@ -945,6 +973,15 @@
         return p.join('/');
       };
       var visibleCount = {}, members = {}, locs = {};
+      // Solutions shown by pages: each header also says how many of the whole task pass the filters («3 de 5»).
+      var wholeCount = null;
+      if (pool !== items) {
+        wholeCount = {};
+        pool.forEach(function (it) {
+          if (state.enabled && !passes(view, it, counts)) { return; }
+          for (var k = 0; k < dims.length; k++) { var p = pathOf(it, k); wholeCount[p] = (wholeCount[p] || 0) + 1; }
+        });
+      }
       items.forEach(function (it) {
         if (!passes(view, it, counts)) { return; }
         for (var k = 0; k < dims.length; k++) {
@@ -974,7 +1011,8 @@
             prev[k] = p;
             var n = visibleCount[p] || 0;
             seq.push(groupHeader(view, kind, k, dims[k], it.vals[dims[k]], p, n, colspan, folded || n === 0,
-                                 withActions ? members[p] : null, oldHeaders, k === lastK ? sharedLoc(p) : ''));
+                                 withActions ? members[p] : null, oldHeaders, k === lastK ? sharedLoc(p) : '',
+                                 wholeCount ? wholeCount[p] || 0 : 0));
           }
           if (state.collapsed[p]) { folded = true; }
         }
@@ -996,7 +1034,7 @@
   }
 
   /** Group header for path: the existing one (from old, updated in place) or a new one. */
-  function groupHeader(view, kind, level, dim, value, path, n, colspan, hidden, members, old, loc) {
+  function groupHeader(view, kind, level, dim, value, path, n, colspan, hidden, members, old, loc, ofN) {
     var state = view.state;
     var g = old && old[path], cell;
     if (g && (g.tagName === 'TR') === (kind === 'row')) {
@@ -1035,7 +1073,7 @@
     }
     g.style.setProperty('--oeg-c', gc);
     g.style.setProperty('--oeg-on-fg', textOn(gc));   // text of a button filled with gc (hover / confirm)
-    var t = cell.querySelector('.oeg-gtitle'), text = caption(dim, value, '  —  ') + '  (' + n + ')';
+    var t = cell.querySelector('.oeg-gtitle'), text = caption(dim, value, '  —  ') + '  (' + n + (ofN > n ? ' de ' + ofN : '') + ')';
     if (t.textContent !== text) { t.textContent = text; }
     var gl = cell.querySelector(':scope > .oeg-gloc');
     if (loc) {
@@ -1820,6 +1858,79 @@
       });
     }
     return page(1);
+  }
+
+  // ---- Solutions of a task shown by pages ---------------------------------------------------
+  // Octo asks for the solutions 50 at a time (the server takes no more) and paints one page, so
+  // the chips would only count that page. patcher.js leaves Octo's component in
+  // window.__octoFiltersSol[id] (its list is "solutionsContainer" + id): with its task, the whole
+  // task is read from the server (as the tree does) and counted.
+  var solCounts = {};                    // "APP|TASK|total" -> { status: 'loading'|'ok'|'error', recs }
+
+  /** Octo's component of a solutions list (or null). */
+  function solutionsComponent(root) {
+    var reg = window.__octoFiltersSol;
+    if (!reg) { return null; }
+    var id = root.id.slice('solutionsContainer'.length);
+    if (reg[id]) { return reg[id]; }
+    var keys = Object.keys(reg);
+    return keys.length === 1 ? reg[keys[0]] : null;
+  }
+
+  /**
+   * Octo's pager (and its «Total / Page Size» line) of a solutions list: hidden when patcher.js
+   * has loaded every page into one list (page 1 then holds them all).
+   */
+  function solutionsPager(root, show) {
+    var host = root.parentElement;
+    while (host && host !== document.body && !host.querySelector('pagination')) { host = host.parentElement; }
+    if (!host || host === document.body) { return; }
+    var pg = host.querySelector('pagination');
+    var box = pg;
+    // Up to the element that holds only the pager and its «Total: N  Page Size: 50».
+    while (box.parentElement && box.parentElement !== host && !box.parentElement.contains(root)) { box = box.parentElement; }
+    box.classList.toggle('oeg-hidden', !show);
+  }
+
+  /**
+   * A solutions list with more solutions than shown: { shown, total, page, loading, items }.
+   * items: every solution of the task as [{ vals }], when read and Octo's list is not narrowed
+   * by its own search or filter (then the totals differ and only the page is counted).
+   */
+  function solutionsPartial(container, shown) {
+    var root = container.closest && container.closest('[id^="solutionsContainer"]');
+    if (!root) { return null; }
+    var comp = null, total = 0, page = 0, app = '', fix = '';
+    try {
+      comp = solutionsComponent(root);
+      if (comp) {
+        total = +comp.totalRecords || 0; page = +comp.currentPage || 0;
+        app = String(comp.task.getApplicationCode() || '').trim(); fix = String(comp.task.getFixNumber() || '').trim();
+      }
+    } catch (e) { comp = null; }
+    if (!comp) {
+      // Without the hook: Octo's pager says that there are more pages, not how many solutions.
+      return document.querySelector('pagination') ? { shown: shown, total: 0, page: 0 } : null;
+    }
+    solutionsPager(root, !comp.__oegAll);
+    if (total <= shown) { return null; }
+    var res = { shown: shown, total: total, page: page };
+    if (!app || !fix) { return res; }
+    var k = app + '|' + fix + '|' + total;
+    var c = solCounts[k];
+    if (!c) {
+      c = solCounts[k] = { status: 'loading' };
+      fetchTaskSolutions(app, fix).then(function (recs) { c.status = 'ok'; c.recs = recs; schedule(true); },
+        function () { c.status = 'error'; schedule(true); });
+    }
+    res.loading = c.status === 'loading';
+    if (c.status === 'ok' && c.recs.length === total) {
+      res.items = c.recs.map(function (r) {
+        var t = solType(r);
+        return { vals: { env: norm(r.environmentCode).toUpperCase() || '?', type: classifyType(t), otype: exactType(t) } };
+      });
+    }
+    return res;
   }
 
   function treeKey(app, fix) { return app + '|' + fix; }

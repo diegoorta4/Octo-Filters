@@ -79,6 +79,8 @@ function apply(octoDir, js, config) {
   try { cmp = setCompareTitle(octoDir, !(config && config.compareTitle === false)); } catch (e) { /* sigue con el HTML */ }
   try { if (setSessionHook(octoDir, !(config && config.taskTree === false)) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   try { if (setHandlerHook(octoDir, !(config && config.taskTree === false)) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
+  try { if (setSolutionsHook(octoDir, true) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
+  try { if (setSolutionsLoadAll(octoDir, true) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   if (next === html) { return cmp === 'applied' || paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'applied' : 'unchanged'; }
   fs.writeFileSync(f, next, 'utf8');
   return 'applied';
@@ -96,6 +98,8 @@ function remove(octoDir) {
   try { cmp = setCompareTitle(octoDir, false); } catch (e) { /* sigue con el HTML */ }
   try { if (setSessionHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   try { if (setHandlerHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
+  try { if (setSolutionsHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
+  try { if (setSolutionsLoadAll(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   const f = path.join(octoDir, INJECTION_FILE);
   const html = fs.readFileSync(f, 'utf8');
   if (!hasAnyMarker(html)) { return cmp === 'applied' || paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'removed' : 'absent'; }
@@ -428,8 +432,80 @@ function setHandlerHook(octoDir, on) {
   return m ? 'unchanged' : 'notfound';
 }
 
+// ---- Lista de soluciones de una tarea: qué tarea es y cuántas tiene -------------------
+// La pestaña Solutions pide las soluciones de 50 en 50 (el servidor no admite más) y las pinta
+// por páginas, así que las pastillas solo verían la página que se ve. Para contar toda la tarea,
+// el script necesita saber de qué tarea es la lista. Se apunta el componente de Octo cada vez
+// que pide soluciones, por su id (el de "solutionsContainer" + id en la página):
+//   original:  fetchSolutions=(()=>{var a=this;return function(){var e=B()()(function*(i){a.isLoading=!0,...
+//   parcheado: ...(function*(i){/*OCTO-FILTERS:SOL*/(window.__octoFiltersSol=window.__octoFiltersSol||{})[a.id]=a;/*OCTO-FILTERS:SOL-END*/a.isLoading=!0,...
+const SOL_BEGIN = '/*OCTO-FILTERS:SOL*/';
+const SOL_END = '/*OCTO-FILTERS:SOL-END*/';
+const SOL_STRIP = /\/\*OCTO-FILTERS:SOL\*\/[\s\S]*?\/\*OCTO-FILTERS:SOL-END\*\//g;
+const SOL_RE = /fetchSolutions=\(\(\)=>\{var ([\w$]+)=this;return function\(\)\{var [\w$]+=[\w$]+\(\)\(\)\(function\*\([\w$]+\)\{(?=\1\.isLoading=!0,\1\.onLoadingStateChangeCallback)/;
+
+/** Pone (on) o quita el gancho de la lista de soluciones en main*.js. Devuelve 'applied', 'unchanged' o 'notfound'. */
+function setSolutionsHook(octoDir, on) {
+  let found = false, changed = false;
+  for (const f of mainFiles(octoDir)) {
+    const src = fs.readFileSync(f, 'utf8');
+    const clean = src.replace(SOL_STRIP, '');
+    if (SOL_RE.test(clean)) { found = true; }
+    const out = on ? clean.replace(new RegExp(SOL_RE.source, 'g'), (m0, self) =>
+      m0 + SOL_BEGIN + '(window.__octoFiltersSol=window.__octoFiltersSol||{})[' + self + '.id]=' + self + ';' + SOL_END) : clean;
+    if (out !== src) { fs.writeFileSync(f, out, 'utf8'); changed = true; }
+  }
+  return changed ? 'applied' : found ? 'unchanged' : 'notfound';
+}
+
+// ---- Todas las páginas de la lista de soluciones de una tarea ----------------------------
+// Al pedir la página 1, se piden también las siguientes (de 50 en 50: el servidor no admite más) y
+// se juntan en una sola lista antes de que Octo la pinte. Así cada tipo sale junto (los 5 CLP, no 3
+// en una página y los otros en otras) y los filtros y grupos ven toda la tarea. Si la tarea tiene
+// más de SOL_MAX_PAGES páginas, Octo sigue por páginas (pintar cientos de tarjetas lo bloquearía).
+// El componente queda con __oegAll=true y el script oculta el paginador. Se inserta en fetchSolutions,
+// justo antes de que Octo guarde lo leído:
+//   ...const c=a.objectToMap(s);/*OCTO-FILTERS:SALL*/...bucle.../*OCTO-FILTERS:SALL-END*/a.currentSolutionsPage=c.get(Di.RECORDS),...
+const SALL_BEGIN = '/*OCTO-FILTERS:SALL*/';
+const SALL_END = '/*OCTO-FILTERS:SALL-END*/';
+const SALL_STRIP = /\/\*OCTO-FILTERS:SALL\*\/[\s\S]*?\/\*OCTO-FILTERS:SALL-END\*\//g;
+const SALL_RE = /const ([\w$]+)=new [\w$]+\(([\w$]+)\.connectionInfo\.getConfiguration\(\)\);\2\.solutionRequest\.getListInput\(\)\.setPageNumber\(([\w$]+)\);const ([\w$]+)=yield \1\.getTaskSolutionsResponse\(\2\.solutionRequest\)[\s\S]{0,1200}?const ([\w$]+)=\2\.objectToMap\(\4\);(?=\2\.currentSolutionsPage=\5\.get\(([\w$]+)\.RECORDS\))/;
+const SOL_MAX_PAGES = 10;    // 10 x 50 = 500 soluciones como mucho
+// Versiones de prueba anteriores (nunca publicadas) ordenaban en el servidor: se limpia si queda.
+const ORD_STRIP = /\/\*OCTO-FILTERS:ORD\*\/[\s\S]*?\/\*OCTO-FILTERS:ORD-END\*\//g;
+
+function solLoadAllCode(m) {
+  const svc = m[1], self = m[2], page = m[3], map = m[5], ns = m[6];
+  const req = self + '.solutionRequest.getListInput()';
+  return SALL_BEGIN +
+    self + '.__oegAll=!1;' +
+    'if(1===' + page + '&&' + self + '.totalRecords>50){const __oP=Math.ceil(' + self + '.totalRecords/50);' +
+    'if(__oP<=' + SOL_MAX_PAGES + '){let __oR=' + map + '.get(' + ns + '.RECORDS)||[],__oD=1;' +
+    'for(let __oK=2;__oK<=__oP;__oK++){try{' + req + '.setPageNumber(__oK);' +
+    'const __oS=yield ' + svc + '.getTaskSolutionsResponse(' + self + '.solutionRequest);' +
+    'if("*NORM"!==__oS?.getReturnStatus()?.getStatus())break;' +
+    '__oR=__oR.concat(' + self + '.objectToMap(__oS).get(' + ns + '.RECORDS)||[]);__oD=__oK}catch(__oE){break}}' +
+    req + '.setPageNumber(1);' +
+    'if(__oD===__oP){' + map + '.set(' + ns + '.RECORDS,__oR);' + self + '.__oegAll=!0}}}' +
+    SALL_END;
+}
+
+/** Pone (on) o quita la carga de todas las páginas de la lista de soluciones. Devuelve 'applied', 'unchanged' o 'notfound'. */
+function setSolutionsLoadAll(octoDir, on) {
+  let found = false, changed = false;
+  for (const f of mainFiles(octoDir)) {
+    const src = fs.readFileSync(f, 'utf8');
+    const clean = src.replace(SALL_STRIP, '').replace(ORD_STRIP, '');
+    const m = SALL_RE.exec(clean);
+    if (m) { found = true; }
+    const out = on && m ? clean.slice(0, m.index + m[0].length) + solLoadAllCode(m) + clean.slice(m.index + m[0].length) : clean;
+    if (out !== src) { fs.writeFileSync(f, out, 'utf8'); changed = true; }
+  }
+  return changed ? 'applied' : found ? 'unchanged' : 'notfound';
+}
+
 function isApplied(octoDir) {
   try { return fs.readFileSync(path.join(octoDir, INJECTION_FILE), 'utf8').indexOf(BEGIN) >= 0; } catch (e) { return false; }
 }
 
-module.exports = { findOctoDirs, apply, remove, isApplied, strip, buildBlock, setTaskPageSize, PAGE_RES, setLoadAllTasks, LOADALL_RE, removeBuildQueueHook, setDocsHook, setCompareTitle, setSessionHook, setHandlerHook, compareLeft, compareRight, compareTitle, INJECTION_FILE, BEGIN, END };
+module.exports = { findOctoDirs, apply, remove, isApplied, strip, buildBlock, setTaskPageSize, PAGE_RES, setLoadAllTasks, LOADALL_RE, removeBuildQueueHook, setDocsHook, setCompareTitle, setSessionHook, setHandlerHook, setSolutionsHook, setSolutionsLoadAll, compareLeft, compareRight, compareTitle, INJECTION_FILE, BEGIN, END };

@@ -1226,6 +1226,7 @@
     el.style.setProperty('--oeg-c', color);
     valEl.classList.add('oeg-envval');
     valEl.style.setProperty('--oeg-c', color);
+    valEl.style.setProperty('color', readableText(color, valEl), 'important');
   }
 
   // ---- A) Solution cards ----------------------------------------------------
@@ -1581,7 +1582,8 @@
       return !(p && String(p.tagName).toLowerCase() === 'svg');
     });
     var iconSig = icons.map(function (ic) { return ic.outerHTML; }).join('');
-    var key = app + '|' + st + '|' + prog + '|' + iconSig;
+    var bgKey = String(backgroundOf(task) || '');
+    var key = app + '|' + st + '|' + prog + '|' + iconSig + '|' + bgKey;
     if (!info) {
       info = document.createElement('span');
       info.className = 'oeg-tinfo';
@@ -1596,8 +1598,8 @@
         var e = document.createElement('span');
         e.className = cls;
         e.textContent = text;
-        if (color) { e.style.setProperty('--oeg-c', color); }
         info.appendChild(e);
+        if (color) { e.style.setProperty('--oeg-c', color); e.style.setProperty('color', readableText(color, task), 'important'); }
         return e;
       };
       add('[', 'oeg-tbr');
@@ -1665,6 +1667,7 @@
       if (COLORIZE) {
         val.classList.add('oeg-envval');
         val.style.setProperty('--oeg-c', appInfo(app).color);
+        val.style.setProperty('color', readableText(appInfo(app).color, val), 'important');
       }
       var progEl = labelValue(task, TASK_PROG_LABELS);
       var prog = progEl ? norm(progEl.textContent) : '';
@@ -1936,6 +1939,30 @@
     if (!c) { return color; }
     var h = function (v) { var x = Math.round(v + (255 - v) * f).toString(16); return x.length < 2 ? '0' + x : x; };
     return '#' + h(c[0]) + h(c[1]) + h(c[2]);
+  }
+
+  /** WCAG relative luminance of [r, g, b]. */
+  function relLum(c) {
+    var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  }
+  /**
+   * color as text on el's real background, readable with any theme: darker on light backgrounds,
+   * lighter on dark ones, only as much as needed for a contrast of at least 4.5 (WCAG).
+   */
+  function readableText(color, el) {
+    var c = parseColor(color);
+    if (!c) { return color; }
+    var bg = backgroundOf(el) || (isLightTheme() ? [255, 255, 255, 1] : [30, 30, 30, 1]);
+    var lb = relLum(bg), toBlack = lb > 0.18;
+    var hx = function (v) { var x = v.toString(16); return x.length < 2 ? '0' + x : x; };
+    for (var k = 0; k <= 20; k++) {
+      var t = k / 20;
+      var m = [0, 1, 2].map(function (i) { return Math.round(toBlack ? c[i] * (1 - t) : c[i] + (255 - c[i]) * t); });
+      var lc = relLum(m);
+      if ((Math.max(lc, lb) + 0.05) / (Math.min(lc, lb) + 0.05) >= 4.5) { return '#' + m.map(hx).join(''); }
+    }
+    return toBlack ? '#000000' : '#ffffff';
   }
 
   function textOn(color) {

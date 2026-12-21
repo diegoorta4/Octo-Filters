@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.28.0
+
+- **Colores legibles con cualquier tema:** la aplicación y el estado de cada tarea, y el entorno de cada fuente, se oscurecen sobre fondo claro o se aclaran sobre fondo oscuro lo justo para leerse bien (contraste mínimo 4.5, el de las pautas de accesibilidad). Antes, con algunos temas claros, el azul de PRG o el amarillo del Clon casi no se veían.
+
 ## 1.27.0
 
 - **Tareas en una línea:** en la lista de tareas desaparece la línea «App / Status / Programmer» y, al lado del título, sale «[APP ESTADO PROGRAMADOR]»: la aplicación en su color, el estado en el color de su entorno (PRG azul, TESTC amarillo, TMP naranja…) y el programador en el color del título, que sigue al tema claro u oscuro. Los iconos de esa línea (por ejemplo, el de tarea con ficheros) pasan detrás y funcionan igual. Se puede desactivar con el ajuste `tareasEnUnaLinea`.

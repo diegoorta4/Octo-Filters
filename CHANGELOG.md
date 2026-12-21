@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.31.0
+
+- **Tema claro con editor oscuro:** con un tema claro cuyo editor es oscuro (p. ej. los temas «Light Modern RDi» de IBM i: RDi Colors), las pestañas de Octo salían sobre el fondo negro del editor con los colores del modo claro (texto oscuro, sombra blanca y bocadillos ilegibles), y en las vistas de la barra lateral y del panel muchos textos salían en el gris claro del editor. Ahora el texto de Octo toma el color oscuro de la ventana (también el gris propio de Octo en filas, pestañas y cabeceras, que con estos temas se lee peor) y, en las pestañas, el fondo es blanco, como en las vistas.
+
 ## 1.30.1
 
 - **Iconos de la tarea con su color:** en la lista de tareas en una línea, los iconos copiados (p. ej. la nube) salían sin el color que les da Octo. Ahora conservan su color.

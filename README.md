@@ -67,6 +67,9 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
   and text) to jump to, change or clear the search. It uses the dates already read; unsaved lines
   count as today.
 - **Light or dark theme:** texts turn black or white to match Octo's real background.
+- **Light theme with a dark editor** (such as the *Light Modern RDi* themes of *IBM i: RDi Colors*):
+  Octo's tabs get a white background and Octo's texts the dark text color of the window, instead of
+  the light editor text and Octo's own light gray. Other themes are not affected.
 
 ### Task list (Work Management)
 
@@ -205,6 +208,9 @@ En la pestaña **Solutions** de una tarea, y en las tablas de Octo con columna *
 - **Tema claro u oscuro:** el texto de la barra y de las cabeceras se pone negro o blanco según el
   fondo real de Octo, y cambia solo si cambias de tema. El texto de los botones activos también se
   adapta al color de cada botón.
+- **Tema claro con editor oscuro** (como los temas *Light Modern RDi* de *IBM i: RDi Colors*): las
+  pestañas de Octo tienen fondo blanco y los textos de Octo toman el color oscuro de la ventana, en
+  lugar del gris claro del editor y del gris propio de Octo. Con otros temas no cambia nada.
 
 ### Lista de tareas (Work Management, a la izquierda)
 

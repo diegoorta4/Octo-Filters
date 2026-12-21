@@ -349,6 +349,9 @@
     '.oeg-envval{color:var(--oeg-c) !important;font-weight:700 !important;}',
     // Light theme: coloured text (environment / App value) a bit darker, to read well on white.
     'body.oeg-light .oeg-envval{color:color-mix(in srgb,var(--oeg-c) 70%,#000) !important;}',
+    // Light theme with a dark editor (see applyDarkEditor): dark text everywhere, white page in tabs.
+    'html.oeg-dk-text body{color:var(--vscode-foreground) !important;}',
+    'html.oeg-dk-bg,html.oeg-dk-bg body{background-color:#ffffff !important;}',
     '.oeg-hidden{display:none !important;}',
     '.oeg-dup{display:none !important;}',                 // repeated table row («Ocultar duplicados»)
     '.oeg-bq-th{cursor:pointer;user-select:none;white-space:nowrap;}',   // Build Queue: sortable headers
@@ -2072,6 +2075,62 @@
     return cl.contains('vscode-light') || cl.contains('vscode-high-contrast-light');
   }
 
+  // ---- Light theme with a dark editor ---------------------------------------
+  // A light theme can have dark editor colours (e.g. Light Modern plus the editor of a dark theme,
+  // as the "Light Modern RDi" themes). VS Code gives every webview the editor's text colour
+  // (light), and Octo, painted for a light theme, does not set its own on most texts: in Octo's
+  // views of the side bar and panel (light background) that text is too light. And Octo leaves
+  // its background transparent, so its tabs in the editor area show the dark editor background.
+  // In all Octo windows the text takes the window's text colour (dark); in the tabs the page also
+  // gets a white background, so they look like the views.
+  var DARK_EDITOR = false;       // light theme with a dark editor (worked out in each run())
+  var DARK_EDITOR_TAB = false;   // ... and this window is a tab of the editor area
+
+  function editorBackground() {
+    return parseColor(getComputedStyle(document.documentElement).getPropertyValue('--vscode-editor-background'));
+  }
+
+  /** true: a view of the side bar or panel; false: an editor tab; null: unknown. */
+  function inWebviewView() {
+    try {
+      // The VS Code frame around this page says what the webview is for.
+      return /[?&]purpose=webviewView(&|$)/.test(window.parent.location.search);
+    } catch (e) { return null; }
+  }
+
+  function isDarkEditor() {
+    var cl = document.body.classList;
+    if (!cl.contains('vscode-light') && !cl.contains('vscode-high-contrast-light')) { return false; }
+    var bg = editorBackground();
+    return !!bg && luminance(bg) <= 0.45;
+  }
+
+  // Octo's light theme gives most texts (rows, tabs, headers) its own gray, rgb(109 103 109), as an
+  // inline style (sometimes !important). With these themes it is darkened to the window's text colour.
+  var OCTO_GRAY = /(^|[;\s])color:\s*rgb\(109,? 103,? 109\)/;   // not background-color
+  var OCTO_GRAY_SEL = '[style*="109, 103, 109"],[style*="109 103 109"]';
+
+  /** Classes on <html> for the styles above (html.oeg-dk-text / html.oeg-dk-bg), and Octo's gray. */
+  function applyDarkEditor() {
+    var cl = document.documentElement.classList;
+    if (cl.contains('oeg-dk-text') !== DARK_EDITOR) { cl.toggle('oeg-dk-text', DARK_EDITOR); }
+    if (cl.contains('oeg-dk-bg') !== DARK_EDITOR_TAB) { cl.toggle('oeg-dk-bg', DARK_EDITOR_TAB); }
+    if (DARK_EDITOR) {
+      var fg = getComputedStyle(document.documentElement).getPropertyValue('--vscode-foreground').trim() || '#3b3b3b';
+      Array.prototype.forEach.call(document.querySelectorAll(OCTO_GRAY_SEL), function (el) {
+        if (!OCTO_GRAY.test(el.getAttribute('style') || '')) { return; }   // a background, not the text
+        el.setAttribute('data-oeg-dkc', el.style.getPropertyPriority('color'));
+        el.style.setProperty('color', fg, 'important');
+      });
+    } else {
+      // Back to Octo's gray (theme changed while the window was open).
+      Array.prototype.forEach.call(document.querySelectorAll('[data-oeg-dkc]'), function (el) {
+        el.style.setProperty('color', 'rgb(109, 103, 109)', el.getAttribute('data-oeg-dkc'));
+        el.removeAttribute('data-oeg-dkc');
+      });
+    }
+  }
+
   var lastTheme = null;
   function applyTheme() {
     var light = isLightTheme();
@@ -2095,6 +2154,10 @@
     busy = true;
     if (observer) { observer.disconnect(); }
     try {
+      try {
+        DARK_EDITOR = isDarkEditor();
+        DARK_EDITOR_TAB = DARK_EDITOR && inWebviewView() === false;
+      } catch (e) { DARK_EDITOR = DARK_EDITOR_TAB = false; }
       addStyles();
       try { processCards(); } catch (e) { console.warn('[octo-env] cards', e); }
       try { clearOldTicks(); } catch (e) { console.warn('[octo-env] ticks', e); }
@@ -2106,6 +2169,7 @@
         if (BQ_SORT) { try { processBuildQueue(t); } catch (e) { console.warn('[octo-env] build queue', e); } }
       });
       try { applyTheme(); } catch (e) { console.warn('[octo-env] theme', e); }
+      try { applyDarkEditor(); } catch (e) { console.warn('[octo-env] dark editor', e); }
       document.body.classList.toggle('oeg-all-loaded', !!window.__octoLoadedAll);
     } finally {
       busy = false;
@@ -2124,6 +2188,9 @@
     // VS Code switches the body class (vscode-light / vscode-dark) when the theme changes.
     new MutationObserver(function () { schedule(false); })
       .observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    // ...and the theme colours (--vscode-*) on <html>, e.g. when only the editor colours change.
+    new MutationObserver(function () { schedule(false); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     // Build Queue sorted: a row changes status only through its icon's class.
     if (BQ_SORT) {
       new MutationObserver(function (muts) {

@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.32.0
+
+- **Títulos finos:** nueva casilla «Títulos finos» en la lista de tareas, junto a «Agrupar por» y «Ordenar por». Solo sale con un tema de color de IBM i: RDi Colors (Dark Modern RDi, Dark Dimmed RDi, Light Modern RDi Dark o Dimmed). Marcada (por defecto), los títulos de Octo salen sin negrita ni la sombra «grabada» del modo claro, que los hacía parecer gruesos y algo borrosos: los de las tareas, con el grosor de los fuentes de una tarea. Vale para todas las ventanas de Octo y se guarda en el nuevo ajuste `octoFilters.titulosFinos`; una tarea ya abierta en pestaña lo muestra al volver a abrirla.
+
 ## 1.31.0
 
 - **Tema claro con editor oscuro:** con un tema claro cuyo editor es oscuro (p. ej. los temas «Light Modern RDi» de IBM i: RDi Colors), las pestañas de Octo salían sobre el fondo negro del editor con los colores del modo claro (texto oscuro, sombra blanca y bocadillos ilegibles), y en las vistas de la barra lateral y del panel muchos textos salían en el gris claro del editor. Ahora el texto de Octo toma el color oscuro de la ventana (también el gris propio de Octo en filas, pestañas y cabeceras, que con estos temas se lee peor) y, en las pestañas, el fondo es blanco, como en las vistas.

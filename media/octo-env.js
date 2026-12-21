@@ -225,9 +225,19 @@
         save(self); schedule(true);
       });
       pair('Ordenar por:', os);
+      // «Títulos finos»: only with an RDi Colors theme, where it applies.
+      if (RDI_THEME) {
+        var tl = document.createElement('label'); tl.className = 'oeg-pair oeg-thin-opt';
+        tl.title = 'Con los temas de IBM i: RDi Colors: títulos de Octo sin negrita ni sombra (en todas las ventanas de Octo)';
+        var tc = document.createElement('input'); tc.type = 'checkbox'; tc.checked = THIN_TITLES;
+        tc.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        tc.addEventListener('change', function () { setThinTitles(tc.checked); });
+        tl.appendChild(tc); tl.appendChild(document.createTextNode('Títulos finos'));
+        opts.appendChild(tl);
+      }
       l1.appendChild(opts);
     },
-    extraSig: function (counts) { return [this.state.filters.prog, programmerOptions(counts), dd.open, dd.pending]; },
+    extraSig: function (counts) { return [this.state.filters.prog, programmerOptions(counts), dd.open, dd.pending, RDI_THEME, THIN_TITLES]; },
     extraLines: function (bar, counts) { bar.appendChild(programmerLine(this, counts)); }
   };
   // Task list state is NOT restored: every start / reload begins as when first opened
@@ -352,6 +362,11 @@
     // Light theme with a dark editor (see applyDarkEditor): dark text everywhere, white page in tabs.
     'html.oeg-dk-text body{color:var(--vscode-foreground) !important;}',
     'html.oeg-dk-bg,html.oeg-dk-bg body{background-color:#ffffff !important;}',
+    // «Títulos finos» with an RDi Colors theme (see applyThinTitles): without Octo's "engraved" shadow,
+    // and task titles in the Work Management list with the weight of the sources of a task (the line
+    // under the title copies it: processTasks).
+    'html.oeg-thin .engraved{text-shadow:none !important;}',
+    'html.oeg-thin ' + TASK_SELECTOR + ' a,html.oeg-thin ' + TASK_SELECTOR + ' a *{font-weight:normal !important;}',
     '.oeg-hidden{display:none !important;}',
     '.oeg-dup{display:none !important;}',                 // repeated table row («Ocultar duplicados»)
     '.oeg-bq-th{cursor:pointer;user-select:none;white-space:nowrap;}',   // Build Queue: sortable headers
@@ -399,6 +414,7 @@
     '.oeg-opts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;flex-basis:100%;width:100%;}',
     '.oeg-pair{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}',
     '.oeg-pair .oeg-select{width:auto;max-width:100%;}',
+    '.oeg-thin-opt{cursor:pointer;}',
     '.oeg-select{background:var(--oeg-sel-bg,#2b2b2b);color:' + FG + ';border:1px solid var(--oeg-sel-bd,#555);border-radius:4px;font-size:12px;padding:0 4px;}',
     '.oeg-chip{border:1px solid var(--oeg-c,#888);background:transparent;color:' + FG + ' !important;border-radius:12px;padding:1px 9px;cursor:pointer;font-size:12px;}',
     // active chip: text black or white depending on the chip colour
@@ -2131,6 +2147,36 @@
     }
   }
 
+  // ---- «Títulos finos» with the RDi Colors themes --------------------------------
+  // Octo's titles are bold and, in light mode, have an "engraved" shadow. With one of the themes
+  // of IBM i: RDi Colors (Dark Modern / Dark Dimmed / Light Modern RDi Dark / Dimmed) they can be
+  // shown with the weight of the rest of the text. On/off with the «Títulos finos» box of the task
+  // list, which keeps it in the setting octoFilters.titulosFinos (default on) for every Octo window.
+  var THIN_TITLES = CFG.thinTitles !== false;
+  var RDI_THEME = false;   // worked out at the start of each run()
+
+  function isRdiTheme() {
+    var d = document.body.dataset;
+    return /ibmi-rdi-colors/i.test(d.vscodeThemeId || '') || /(^|\s)RDi(\s|$)/.test(d.vscodeThemeName || '');
+  }
+
+  function applyThinTitles() {
+    var cl = document.documentElement.classList, on = RDI_THEME && THIN_TITLES;
+    if (cl.contains('oeg-thin') !== on) { cl.toggle('oeg-thin', on); }
+  }
+
+  /** The box of the task list: here at once, and in the setting (Octo runs the command for us). */
+  function setThinTitles(on) {
+    THIN_TITLES = on;
+    applyThinTitles();
+    schedule(true);
+    try {
+      if (typeof _vsCommandExecutor !== 'undefined') {   // Octo's bridge to VS Code commands
+        _vsCommandExecutor.executeCommand(function () { /* nothing to do */ }, 'octoFilters.titulosFinos', [[on ? 'true' : 'false']]);
+      }
+    } catch (e) { console.warn('[octo-env] titulosFinos', e); }
+  }
+
   var lastTheme = null;
   function applyTheme() {
     var light = isLightTheme();
@@ -2158,6 +2204,7 @@
         DARK_EDITOR = isDarkEditor();
         DARK_EDITOR_TAB = DARK_EDITOR && inWebviewView() === false;
       } catch (e) { DARK_EDITOR = DARK_EDITOR_TAB = false; }
+      try { RDI_THEME = isRdiTheme(); } catch (e) { RDI_THEME = false; }
       addStyles();
       try { processCards(); } catch (e) { console.warn('[octo-env] cards', e); }
       try { clearOldTicks(); } catch (e) { console.warn('[octo-env] ticks', e); }
@@ -2170,6 +2217,7 @@
       });
       try { applyTheme(); } catch (e) { console.warn('[octo-env] theme', e); }
       try { applyDarkEditor(); } catch (e) { console.warn('[octo-env] dark editor', e); }
+      try { applyThinTitles(); } catch (e) { console.warn('[octo-env] thin titles', e); }
       document.body.classList.toggle('oeg-all-loaded', !!window.__octoLoadedAll);
     } finally {
       busy = false;
@@ -2187,7 +2235,7 @@
     observer.observe(document.body, OBS);
     // VS Code switches the body class (vscode-light / vscode-dark) when the theme changes.
     new MutationObserver(function () { schedule(false); })
-      .observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+      .observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-vscode-theme-name', 'data-vscode-theme-id'] });
     // ...and the theme colours (--vscode-*) on <html>, e.g. when only the editor colours change.
     new MutationObserver(function () { schedule(false); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });

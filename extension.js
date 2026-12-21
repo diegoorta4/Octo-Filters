@@ -33,7 +33,8 @@ function settings() {
       compactTasks: c.get('tareasEnUnaLinea', true),
       buildQueueSort: c.get('ordenarBuildQueue', true),
       compareTitle: c.get('tituloComparar', true),
-      cascadeColors: c.get('tonosPorNivel', true)
+      cascadeColors: c.get('tonosPorNivel', true),
+      thinTitles: c.get('titulosFinos', true)
     }
   };
 }
@@ -206,6 +207,11 @@ function activate(context) {
       vscode.window.showInformationMessage('Octo-Filters desactivado: Octo queda como estaba. Vuelve a abrir la tarea en Octo.');
     }),
     vscode.commands.registerCommand('octoFilters.addToBuildQueue', addEditorToBuildQueue),
+    // «Títulos finos» box of the task list: Octo runs it with the value as text ('true' / 'false').
+    vscode.commands.registerCommand('octoFilters.titulosFinos', async (value) => {
+      const on = value === true || value === 'true';
+      await vscode.workspace.getConfiguration(SECTION).update('titulosFinos', on, vscode.ConfigurationTarget.Global);
+    }),
     // Same as «mostrar/ocultar fechas de línea», with a short title for the editor's right-click menu.
     vscode.commands.registerCommand('octoFilters.alternarFechasLineaMenu', async () => {
       const cfg = vscode.workspace.getConfiguration(SECTION);

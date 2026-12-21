@@ -79,6 +79,7 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
   Octo shows it.
 - **Agrupar por** (group by): none, application, programmer, or both.
 - **Ordenar por** (sort by): application and task number (Octo's order), task number (highest or lowest first), status, title or **RDI** (the same order as RDi's task list); inside each group when grouped. Remembered.
+- **Títulos finos** (thin titles): only with a color theme of *IBM i: RDi Colors* (Dark Modern RDi, Dark Dimmed RDi, Light Modern RDi Dark or Dimmed). On (default): Octo's titles without bold or the "engraved" shadow of the light mode, task titles with the weight of the sources of a task. Applies to every Octo window and is kept in the `octoFilters.titulosFinos` setting; a task already open in a tab shows the change when opened again.
 - **App:** filter by application, with the number of tasks of each.
 - **Programador** (programmer): dropdown with search; tick up to 5 programmers. Their tasks are
   listed together, in the order you ticked them.
@@ -221,6 +222,7 @@ Encima de la lista de tareas aparece otra barra:
   de Octo. Desmarcada, la lista se ve tal cual la muestra Octo.
 - **Agrupar por**: Sin agrupar, App, Programador, App y programador, o Programador y app.
 - **Ordenar por**: App y nº de tarea (el orden de Octo: con ficheros, luego sin ficheros), Nº de tarea (mayor o menor primero), Estado, Título (A-Z) o **RDI** (el mismo orden que la lista de tareas de RDi). Con la lista agrupada, ordena dentro de cada grupo. Se recuerda.
+- **Títulos finos**: solo con un tema de color de *IBM i: RDi Colors* (Dark Modern RDi, Dark Dimmed RDi, Light Modern RDi Dark o Dimmed). Marcada (por defecto): los títulos de Octo sin negrita ni la sombra «grabada» del modo claro, y los de las tareas con el grosor de los fuentes de una tarea. Vale para todas las ventanas de Octo y se guarda en el ajuste `octoFilters.titulosFinos`; una tarea ya abierta en pestaña lo muestra al volver a abrirla.
   Las cabeceras se pliegan y despliegan con un clic.
 - **App:** `Todas · …`, con el número de tareas de cada una. Se pueden marcar una, varias o
   ninguna (= Todas). El valor de *App:* de cada tarea sale en el color de su aplicación.
@@ -295,6 +297,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.botonesGrupo` | Botones Checkout, Promote, Move y Add to Build Queue en las cabeceras de grupo de Solutions, e icono de Add to Build Queue en cada fuente (activado por defecto) |
 | `octoFilters.ordenarBuildQueue` | Build Queue: ordenar pinchando en la cabecera de las columnas (activado por defecto) |
 | `octoFilters.tituloComparar` | Comparar fuentes: la pestaña dice la biblioteca y el fichero de cada lado (activado por defecto) |
+| `octoFilters.titulosFinos` | Con un tema de IBM i: RDi Colors: títulos de Octo sin negrita ni sombra «grabada». Es la casilla «Títulos finos» de la lista de tareas (activado por defecto) |
 | `octoFilters.tareasEnUnaLinea` | Lista de tareas: cada tarea en una línea: título y «[APP ESTADO PROGRAMADOR]», sin la línea App / Status / Programmer (activado por defecto) |
 | `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |

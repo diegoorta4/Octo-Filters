@@ -34,7 +34,8 @@ function settings() {
       buildQueueSort: c.get('ordenarBuildQueue', true),
       compareTitle: c.get('tituloComparar', true),
       cascadeColors: c.get('tonosPorNivel', true),
-      thinTitles: c.get('titulosFinos', true)
+      thinTitles: c.get('titulosFinos', true),
+      taskTree: c.get('arbolTareas', true)
     }
   };
 }
@@ -191,6 +192,43 @@ async function addEditorToBuildQueue(uri) {
   }
 }
 
+/** Opens a source of the task tree with Octo's TdOmsOctoEventHandler (exposed by patcher.js). */
+async function openSolution(json) {
+  let p;
+  try { p = JSON.parse(String(json || '')); } catch (e) { p = null; }
+  if (!p || !p.sol || !p.base || !p.token) {
+    log.appendLine('Abrir fuente del árbol: datos incompletos.');
+    return false;
+  }
+  const H = globalThis.__octoFiltersHandler;
+  const inst = H && (H.INSTANCE || H.instance);
+  if (!inst || typeof inst.handle !== 'function') {
+    log.appendLine('Abrir fuente del árbol: no se encuentra el manejador de Octo (¿falta recargar la ventana?).');
+    vscode.window.showWarningMessage('Octo-Filters: recarga la ventana (Developer: Reload Window) para poder abrir fuentes desde el árbol de tareas.', 'Recargar ventana')
+      .then((c) => { if (c) { vscode.commands.executeCommand('workbench.action.reloadWindow'); } });
+    return false;
+  }
+  const topic = 'tdoms/solution/selected';
+  const props = new Map()
+    .set('key.tdoms.solution.entity', new Map(Object.entries(p.sol)))
+    .set('key.tdoms.configuration.entity', new Map([['accessToken', p.token], ['basePath', p.base]]));
+  const ev = {
+    topics: [topic], properties: props,
+    hasTopic: (t) => t === topic,
+    getProperty: (k) => props.get(k)
+  };
+  const name = p.sol.memberCode || p.sol.objectCode || '?';
+  log.appendLine(`Abrir fuente del árbol: ${name} (${p.sol.applicationCode} ${p.sol.fixNumber}, ${p.sol.environmentCode}).`);
+  try {
+    await inst.handle(ev);
+    return true;
+  } catch (e) {
+    log.appendLine('Abrir fuente del árbol: ERROR ' + (e && e.message));
+    vscode.window.showErrorMessage('Octo-Filters: Octo no ha abierto el fuente: ' + (e && e.message));
+    return false;
+  }
+}
+
 function activate(context) {
   ctx = context;
   log = vscode.window.createOutputChannel('Octo-Filters');
@@ -212,6 +250,9 @@ function activate(context) {
       const on = value === true || value === 'true';
       await vscode.workspace.getConfiguration(SECTION).update('titulosFinos', on, vscode.ConfigurationTarget.Global);
     }),
+    // Double click on a source of the task tree (task list): opened by Octo's own handler, as from
+    // the Solutions tab. The view sends the source record and its session as JSON.
+    vscode.commands.registerCommand('octoFilters.abrirSolucion', openSolution),
     // Same as «mostrar/ocultar fechas de línea», with a short title for the editor's right-click menu.
     vscode.commands.registerCommand('octoFilters.alternarFechasLineaMenu', async () => {
       const cfg = vscode.workspace.getConfiguration(SECTION);

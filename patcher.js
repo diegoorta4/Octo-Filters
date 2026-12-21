@@ -77,6 +77,8 @@ function apply(octoDir, js, config) {
   try { docs = setDocsHook(octoDir, !(config && config.editorBuildQueue === false)); } catch (e) { /* sigue con el HTML */ }
   let cmp = 'unchanged';
   try { cmp = setCompareTitle(octoDir, !(config && config.compareTitle === false)); } catch (e) { /* sigue con el HTML */ }
+  try { if (setSessionHook(octoDir, !(config && config.taskTree === false)) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
+  try { if (setHandlerHook(octoDir, !(config && config.taskTree === false)) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   if (next === html) { return cmp === 'applied' || paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'applied' : 'unchanged'; }
   fs.writeFileSync(f, next, 'utf8');
   return 'applied';
@@ -92,6 +94,8 @@ function remove(octoDir) {
   try { docs = setDocsHook(octoDir, false); } catch (e) { /* sigue con el HTML */ }
   let cmp = 'unchanged';
   try { cmp = setCompareTitle(octoDir, false); } catch (e) { /* sigue con el HTML */ }
+  try { if (setSessionHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
+  try { if (setHandlerHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   const f = path.join(octoDir, INJECTION_FILE);
   const html = fs.readFileSync(f, 'utf8');
   if (!hasAnyMarker(html)) { return cmp === 'applied' || paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'removed' : 'absent'; }
@@ -374,8 +378,58 @@ function setCompareTitle(octoDir, on) {
   return changed ? 'applied' : found ? 'unchanged' : 'notfound';
 }
 
+// ---- Sesión de la vista (árbol de fuentes en la lista de tareas) ----------------------
+// main*.js guarda el servidor y el token de la sesión en ConnectionInfo (un singleton). Se deja
+// la clase a mano para nuestro script, que con ellos pide los fuentes de una tarea:
+//   original:  static getInstance(){return t.instance||(t.instance=new t,...),t.instance}getConfiguration(){...
+//   parcheado: static getInstance(){/*OCTO-FILTERS:CI*/(window.__octoFiltersCI=...||new Set).add(t);/*OCTO-FILTERS:CI-END*/return t.instance...
+const CI_BEGIN = '/*OCTO-FILTERS:CI*/';
+const CI_END = '/*OCTO-FILTERS:CI-END*/';
+const CI_STRIP = /\/\*OCTO-FILTERS:CI\*\/[\s\S]*?\/\*OCTO-FILTERS:CI-END\*\//g;
+const CI_RE = /static getInstance\(\)\{(?=return ([\w$]+)\.instance\|\|\(\1\.instance=new \1,\1\.isInitialized=!0\),\1\.instance\}getConfiguration\(\)\{return this\._configuration\|\|)/;
+
+/** Pone (on) o quita el gancho de ConnectionInfo en main*.js. Devuelve 'applied', 'unchanged' o 'notfound'. */
+function setSessionHook(octoDir, on) {
+  let found = false, changed = false;
+  for (const f of mainFiles(octoDir)) {
+    const src = fs.readFileSync(f, 'utf8');
+    const clean = src.replace(CI_STRIP, '');
+    // There may be more than one such class (two in Octo 1.6.2261210): all are kept, and the
+    // script uses the one that has a server and a token.
+    if (CI_RE.test(clean)) { found = true; }
+    const out = on ? clean.replace(new RegExp(CI_RE.source, 'g'), (m0, cls) =>
+      m0 + CI_BEGIN + '(window.__octoFiltersCI=window.__octoFiltersCI||new Set).add(' + cls + ');' + CI_END) : clean;
+    if (out !== src) { fs.writeFileSync(f, out, 'utf8'); changed = true; }
+  }
+  return changed ? 'applied' : found ? 'unchanged' : 'notfound';
+}
+
+// ---- Abrir un fuente desde el árbol de la lista de tareas ------------------------------
+// Octo abre los fuentes de Solutions con su TdOmsOctoEventHandler (dist/extension.js), que guarda
+// su instancia en la clase. Se deja la clase a mano para nuestro comando octoFilters.abrirSolucion:
+//   original:  t.TdOmsOctoEventHandler=I}
+//   parcheado: t.TdOmsOctoEventHandler=I/*OCTO-FILTERS:HND*/,globalThis.__octoFiltersHandler=I/*OCTO-FILTERS:HND-END*/}
+const HND_STRIP = /\/\*OCTO-FILTERS:HND\*\/[\s\S]*?\/\*OCTO-FILTERS:HND-END\*\//g;
+const HND_RE = /t\.TdOmsOctoEventHandler=(?!void\b)([\w$]+)(?=\})/;
+
+/** Pone (on) o quita el gancho del manejador de fuentes. Devuelve 'applied', 'unchanged' o 'notfound'. */
+function setHandlerHook(octoDir, on) {
+  const f = path.join(octoDir, EXT_FILE);
+  let src;
+  try { src = fs.readFileSync(f, 'utf8'); } catch (e) { return 'notfound'; }
+  const clean = src.replace(HND_STRIP, '');
+  const m = HND_RE.exec(clean);
+  let out = clean;
+  if (m && on) {
+    const at = m.index + m[0].length;
+    out = clean.slice(0, at) + '/*OCTO-FILTERS:HND*/,globalThis.__octoFiltersHandler=' + m[1] + '/*OCTO-FILTERS:HND-END*/' + clean.slice(at);
+  }
+  if (out !== src) { fs.writeFileSync(f, out, 'utf8'); return 'applied'; }
+  return m ? 'unchanged' : 'notfound';
+}
+
 function isApplied(octoDir) {
   try { return fs.readFileSync(path.join(octoDir, INJECTION_FILE), 'utf8').indexOf(BEGIN) >= 0; } catch (e) { return false; }
 }
 
-module.exports = { findOctoDirs, apply, remove, isApplied, strip, buildBlock, setTaskPageSize, PAGE_RES, setLoadAllTasks, LOADALL_RE, removeBuildQueueHook, setDocsHook, setCompareTitle, compareLeft, compareRight, compareTitle, INJECTION_FILE, BEGIN, END };
+module.exports = { findOctoDirs, apply, remove, isApplied, strip, buildBlock, setTaskPageSize, PAGE_RES, setLoadAllTasks, LOADALL_RE, removeBuildQueueHook, setDocsHook, setCompareTitle, setSessionHook, setHandlerHook, compareLeft, compareRight, compareTitle, INJECTION_FILE, BEGIN, END };

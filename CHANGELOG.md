@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.33.0
+
+- **Fuentes de la tarea en árbol:** en la lista de tareas, una flecha ▸ delante de cada tarea despliega sus fuentes debajo, como en RDi: por entorno y, dentro, por tipo exacto (`*FILE.DSPF`, `*PGM.RPGLE`…), que salen cerrados. Cada fuente muestra `NOMBRE [ENTORNO - ESTADO - TIPO] - descripción`; con **doble clic** se abre como desde la pestaña Solutions de Octo. Se quita con el ajuste `octoFilters.arbolTareas`.
+
 ## 1.32.0
 
 - **Títulos finos:** nueva casilla «Títulos finos» en la lista de tareas, junto a «Agrupar por» y «Ordenar por». Solo sale con un tema de color de IBM i: RDi Colors (Dark Modern RDi, Dark Dimmed RDi, Light Modern RDi Dark o Dimmed). Marcada (por defecto), los títulos de Octo salen sin negrita ni la sombra «grabada» del modo claro, que los hacía parecer gruesos y algo borrosos: los de las tareas, con el grosor de los fuentes de una tarea. Vale para todas las ventanas de Octo y se guarda en el nuevo ajuste `octoFilters.titulosFinos`; una tarea ya abierta en pestaña lo muestra al volver a abrirla.

@@ -1764,6 +1764,13 @@
   // details view) are listed below it, by environment and type (*FILE.DSPF, *PGM.RPGLE...). They are
   // asked to the TD/OMS server with the view's own session (ConnectionInfo, exposed by patcher.js).
   var TASK_TREE = CFG.taskTree !== false;
+  // Colours of the task and of each level of its tree (octoFilters.arbolColores).
+  // An empty one keeps the colour of the task title, as before.
+  var TREE_COLORS = (function (c) {
+    c = c || {};
+    function v(x) { return x == null ? '' : String(x).trim(); }
+    return { task: v(c.tarea), env: v(c.entorno), type: v(c.tipo), member: v(c.miembro) };
+  })(CFG.treeColors);
 
   var treeState = {};                    // "APP|TASK" -> { open, status: 'loading'|'ok'|'error', recs, msg, closed: {} }
   var treeSeq = 0;                       // bumped on every change, to redraw only then
@@ -1817,14 +1824,33 @@
 
   function treeKey(app, fix) { return app + '|' + fix; }
 
-  /** Colour of the text of the task title (the element that really holds it). */
-  function titleTextColor(a) {
-    var el = a;
+  /** The element that really holds the text of the task title. */
+  function titleTextElement(a) {
     var walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, null);
     for (var tn = walker.nextNode(); tn; tn = walker.nextNode()) {
-      if (norm(tn.nodeValue) && !(tn.parentElement && tn.parentElement.closest('.oeg-tinfo'))) { el = tn.parentElement || a; break; }
+      if (norm(tn.nodeValue) && !(tn.parentElement && tn.parentElement.closest('.oeg-tinfo'))) { return tn.parentElement || a; }
     }
-    return window.getComputedStyle ? getComputedStyle(el).color : '';
+    return a;
+  }
+
+  /** Colour of the text of the task title. */
+  function titleTextColor(a) {
+    return window.getComputedStyle ? getComputedStyle(titleTextElement(a)).color : '';
+  }
+
+  /** The task title in the colour of octoFilters.arbolColores.tarea, if there is one. */
+  function colorTaskTitle(a) {
+    if (!TREE_COLORS.task || !a) { return; }
+    var el = titleTextElement(a);
+    if (el === a) {
+      // The title text is right in the link: [APP ESTADO PROGRAMADOR] keeps the colour it had.
+      var info = a.querySelector('.oeg-tinfo');
+      if (info && !info.hasAttribute('data-oeg-c0') && window.getComputedStyle) {
+        info.setAttribute('data-oeg-c0', getComputedStyle(info).color);
+        info.style.setProperty('color', info.getAttribute('data-oeg-c0'), 'important');
+      }
+    }
+    if (el.style.getPropertyValue('color') !== TREE_COLORS.task) { el.style.setProperty('color', TREE_COLORS.task, 'important'); }
   }
 
   function toggleTree(app, fix) {
@@ -1861,6 +1887,8 @@
     function node(cls, depth, text, gk, n) {
       var d = document.createElement('div');
       d.className = cls;
+      var col = [TREE_COLORS.env, TREE_COLORS.type, TREE_COLORS.member][depth];
+      if (col) { d.style.setProperty('color', col, 'important'); }
       d.style.paddingLeft = (depth * 14 + (gk ? 0 : 18)) + 'px';
       if (gk) {
         var open = !t.closed[gk];
@@ -1918,6 +1946,7 @@
     var a = task.querySelector('a');
     var tog = task.querySelector('.oeg-tt');
     var old = task.querySelector('.oeg-tree');
+    colorTaskTitle(a);
     if (!TASK_TREE || !a || !fix) {
       if (tog) { tog.remove(); }
       if (old) { old.remove(); }

@@ -83,7 +83,8 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
 - **Sources tree:** an arrow ▸ before each task unfolds its sources below it, as in RDi: by
   environment and, inside, by exact type (`*FILE.DSPF`, `*PGM.RPGLE`…), closed at first. Each
   source shows `NAME [ENVIRONMENT - STATUS - TYPE] - description`; **double click** opens it as from
-  Octo's Solutions tab. Turned off with `octoFilters.arbolTareas`.
+  Octo's Solutions tab. Turned off with `octoFilters.arbolTareas`. The colours of the task title and of
+  each level of the tree (environment, type, member) can be chosen with `octoFilters.arbolColores`.
 - **App:** filter by application, with the number of tasks of each.
 - **Programador** (programmer): dropdown with search; tick up to 5 programmers. Their tasks are
   listed together, in the order you ticked them.
@@ -231,7 +232,8 @@ Encima de la lista de tareas aparece otra barra:
 - **Árbol de fuentes**: una flecha ▸ delante de cada tarea despliega sus fuentes debajo, como en
   RDi: por entorno y, dentro, por tipo exacto (`*FILE.DSPF`, `*PGM.RPGLE`…), que salen cerrados.
   Cada fuente sale como `NOMBRE [ENTORNO - ESTADO - TIPO] - descripción`; con **doble clic** se abre
-  como desde la pestaña Solutions de Octo. Se quita con `octoFilters.arbolTareas`.
+  como desde la pestaña Solutions de Octo. Se quita con `octoFilters.arbolTareas`. El color del título
+  de la tarea y de cada nivel del árbol (entorno, tipo, miembro) se elige con `octoFilters.arbolColores`.
 - **App:** `Todas · …`, con el número de tareas de cada una. Se pueden marcar una, varias o
   ninguna (= Todas). El valor de *App:* de cada tarea sale en el color de su aplicación.
 - **Programador:** desplegable con todos los programadores (los del filtro *Current* de Octo y los
@@ -307,6 +309,7 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.tituloComparar` | Comparar fuentes: la pestaña dice la biblioteca y el fichero de cada lado (activado por defecto) |
 | `octoFilters.titulosFinos` | Con un tema de IBM i: RDi Colors: títulos de Octo sin negrita ni sombra «grabada». Es la casilla «Títulos finos» de la lista de tareas (activado por defecto) |
 | `octoFilters.arbolTareas` | Lista de tareas: flecha ▸ para desplegar los fuentes de cada tarea en árbol; doble clic abre el fuente (activado por defecto) |
+| `octoFilters.arbolColores` | Lista de tareas: color CSS del título de la tarea (`tarea`) y de cada nivel del árbol (`entorno`, `tipo`, `miembro`). Vacío: el color del título de la tarea, como hasta ahora |
 | `octoFilters.tareasEnUnaLinea` | Lista de tareas: cada tarea en una línea: título y «[APP ESTADO PROGRAMADOR]», sin la línea App / Status / Programmer (activado por defecto) |
 | `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |

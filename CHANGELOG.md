@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.34.0
+
+- **Colores del árbol de fuentes:** nuevo ajuste `octoFilters.arbolColores` para elegir el color del título de la tarea (`tarea`, también su flecha ▸) y de cada nivel de su árbol: `entorno`, `tipo` y `miembro`. Acepta cualquier color CSS (p. ej. `#facc15`); el que se deje vacío toma el color del título de la tarea, como hasta ahora (el de los enlaces del tema). Ejemplo en `settings.json`:
+
+  ```json
+  "octoFilters.arbolColores": { "tarea": "#22d3ee", "entorno": "#facc15", "tipo": "#a3e635", "miembro": "" }
+  ```
+
 ## 1.33.0
 
 - **Fuentes de la tarea en árbol:** en la lista de tareas, una flecha ▸ delante de cada tarea despliega sus fuentes debajo, como en RDi: por entorno y, dentro, por tipo exacto (`*FILE.DSPF`, `*PGM.RPGLE`…), que salen cerrados. Cada fuente muestra `NOMBRE [ENTORNO - ESTADO - TIPO] - descripción`; con **doble clic** se abre como desde la pestaña Solutions de Octo. Se quita con el ajuste `octoFilters.arbolTareas`.

@@ -35,7 +35,8 @@ function settings() {
       compareTitle: c.get('tituloComparar', true),
       cascadeColors: c.get('tonosPorNivel', true),
       thinTitles: c.get('titulosFinos', true),
-      taskTree: c.get('arbolTareas', true)
+      taskTree: c.get('arbolTareas', true),
+      treeColors: c.get('arbolColores', {})
     }
   };
 }

@@ -131,6 +131,21 @@
     ['app,prog', 'App y programador'], ['prog,app', 'Programador y app']
   ];
   function validTaskGroup(g) { return TASK_GROUP_OPTIONS.some(function (o) { return o[0] === g; }); }
+  // «Ordenar por» of the task list (inside each group when grouped).
+  var TASK_SORT_OPTIONS = [
+    ['app', 'App y nº de tarea'], ['num-desc', 'Nº de tarea (mayor primero)'], ['num-asc', 'Nº de tarea (menor primero)'],
+    ['status', 'Estado'], ['title', 'Título (A-Z)']
+  ];
+  function validTaskSort(v) { return TASK_SORT_OPTIONS.some(function (o) { return o[0] === v; }); }
+  /** «F6288 - ...» → [6288, 'F6288']; no number → [-1, text]. */
+  function taskNumber(title) {
+    var m = /^\s*([A-Za-z]*)(\d+)/.exec(title || '');
+    return m ? [+m[2], (m[1] + m[2]).toUpperCase()] : [-1, String(title || '').toUpperCase()];
+  }
+  function cmpTaskNumber(a, b) {
+    var x = taskNumber(a.vals.title), y = taskNumber(b.vals.title);
+    return (x[0] - y[0]) || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0);
+  }
   var TASKS = {
     key: 'octoFilters.tasks.v1',
     dims: ['app', 'prog'],
@@ -140,16 +155,36 @@
     allLabel: 'Todas',
     state: { enabled: CFG.tasksEnabled !== false,
              groupBy: validTaskGroup(CFG.tasksGroupBy) ? CFG.tasksGroupBy : (CFG.tasksGrouped === true ? 'app' : 'none'),
+             sortBy: 'app',
              filters: { app: [], prog: [] }, collapsed: {} },
     groupDims: function () { return this.state.groupBy === 'none' ? [] : this.state.groupBy.split(','); },
     // Not grouped: sorted by app (ENTCF, ENTSF, ...). With programmers selected: all tasks of the
     // first one marked, then the next one..., each by app.
-    sortDims: function () { return this.state.filters.prog.length ? ['prog', 'app'] : ['app']; },
+    sortDims: function () {
+      var app = this.state.sortBy === 'app' ? ['app'] : [];
+      return this.state.filters.prog.length ? ['prog'].concat(app) : app;
+    },
+    // Order of the tasks themselves (after the group / sort dims). 0: Octo's own order.
+    itemCmp: function (a, b) {
+      switch (this.state.sortBy) {
+        case 'num-desc': return -cmpTaskNumber(a, b);
+        case 'num-asc': return cmpTaskNumber(a, b);
+        case 'status': return (envInfo(a.vals.st).idx - envInfo(b.vals.st).idx) || (a.vals.st < b.vals.st ? -1 : a.vals.st > b.vals.st ? 1 : 0) || -cmpTaskNumber(a, b);
+        case 'title': return String(a.vals.title).localeCompare(String(b.vals.title), 'es', { sensitivity: 'base' });
+        default: return 0;
+      }
+    },
     line1: function (l1) {
       var self = this;
       l1.appendChild(masterSwitch(this, 'Ordenar y filtrar'));
       if (!this.state.enabled) { return; }
-      var gl = document.createElement('span'); gl.textContent = ' Agrupar por:'; l1.appendChild(gl);
+      // «Agrupar por» and «Ordenar por» on their own line, together; each label stays with its list.
+      var opts = document.createElement('div'); opts.className = 'oeg-opts';
+      var pair = function (text, select) {
+        var p = document.createElement('span'); p.className = 'oeg-pair';
+        var t = document.createElement('span'); t.textContent = text;
+        p.appendChild(t); p.appendChild(select); opts.appendChild(p);
+      };
       var sel = document.createElement('select'); sel.className = 'oeg-select';
       TASK_GROUP_OPTIONS.forEach(function (o) {
         var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1];
@@ -158,13 +193,28 @@
       });
       sel.addEventListener('click', function (ev) { ev.stopPropagation(); });
       sel.addEventListener('change', function () { self.state.groupBy = sel.value; save(self); schedule(true); });
-      l1.appendChild(sel);
+      pair('Agrupar por:', sel);
+      var os = document.createElement('select'); os.className = 'oeg-select';
+      TASK_SORT_OPTIONS.forEach(function (o) {
+        var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1];
+        if (o[0] === self.state.sortBy) { op.selected = true; }
+        os.appendChild(op);
+      });
+      os.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      os.addEventListener('change', function () {
+        self.state.sortBy = os.value;
+        try { localStorage.setItem('octoFilters.tasks.sort', os.value); } catch (e) { /* ignore */ }
+        save(self); schedule(true);
+      });
+      pair('Ordenar por:', os);
+      l1.appendChild(opts);
     },
     extraSig: function (counts) { return [this.state.filters.prog, programmerOptions(counts), dd.open, dd.pending]; },
     extraLines: function (bar, counts) { bar.appendChild(programmerLine(this, counts)); }
   };
   // Task list state is NOT restored: every start / reload begins as when first opened
-  // (default settings, no filters, Octo's programmer dropdown on Current).
+  // (default settings, no filters, Octo's programmer dropdown on Current). Only «Ordenar por» is kept.
+  try { var savedSort = localStorage.getItem('octoFilters.tasks.sort'); if (validTaskSort(savedSort)) { TASKS.state.sortBy = savedSort; } } catch (e) { /* ignore */ }
 
   function save(view) { try { localStorage.setItem(view.key, JSON.stringify(view.state)); } catch (e) { /* ignore */ } }
 
@@ -325,6 +375,9 @@
     '.oeg-bar label,.oeg-bar span{color:' + FG + ' !important;}',
     '.oeg-dim{min-width:52px;opacity:.85;}',
     '.oeg-master{display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:600;}',
+    '.oeg-opts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;flex-basis:100%;width:100%;}',
+    '.oeg-pair{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}',
+    '.oeg-pair .oeg-select{width:auto;max-width:100%;}',
     '.oeg-select{background:var(--oeg-sel-bg,#2b2b2b);color:' + FG + ';border:1px solid var(--oeg-sel-bd,#555);border-radius:4px;font-size:12px;padding:0 4px;}',
     '.oeg-chip{border:1px solid var(--oeg-c,#888);background:transparent;color:' + FG + ' !important;border-radius:12px;padding:1px 9px;cursor:pointer;font-size:12px;}',
     // active chip: text black or white depending on the chip colour
@@ -378,7 +431,7 @@
     var state = view.state;
     var act = {};
     view.dims.forEach(function (d) { act[d] = activeFilters(view, d, counts); });
-    var sig = JSON.stringify([counts, total, facet, act, state.groupBy, state.enabled, view.extraSig ? view.extraSig(counts, bar) : null]);
+    var sig = JSON.stringify([counts, total, facet, act, state.groupBy, state.sortBy, state.enabled, view.extraSig ? view.extraSig(counts, bar) : null]);
     if (bar.dataset.sig === sig) { return; }
     bar.dataset.sig = sig;
     bar.textContent = '';
@@ -821,6 +874,8 @@
           var c = info(d, va).idx - info(d, vb).idx || (va < vb ? -1 : va > vb ? 1 : 0);
           if (c) { return c; }
         }
+        var x = view.itemCmp ? view.itemCmp(a, b) : 0;
+        if (x) { return x; }
         return a.pos - b.pos;
       };
     };
@@ -1672,7 +1727,11 @@
       var progEl = labelValue(task, TASK_PROG_LABELS);
       var prog = progEl ? norm(progEl.textContent) : '';
       try { compactTask(task, COMPACT_TASKS, app, prog); } catch (e) { console.warn('[octo-env] task line', e); }
-      addToList(lists, task, TASK_SELECTOR, { app: app, prog: prog || '(sin programador)' }, tasks.length === 1);
+      var stEl = labelValue(task, ['status:']);
+      var ta = task.querySelector('a');
+      var title = '';
+      if (ta) { Array.prototype.forEach.call(ta.childNodes, function (n) { if (!(n.nodeType === 1 && n.classList.contains('oeg-tinfo'))) { title += n.textContent; } }); }
+      addToList(lists, task, TASK_SELECTOR, { app: app, prog: prog || '(sin programador)', st: stEl ? norm(stEl.textContent).toUpperCase() : '', title: norm(title) }, tasks.length === 1);
     });
     if (lists.size) {
       var progs = {};

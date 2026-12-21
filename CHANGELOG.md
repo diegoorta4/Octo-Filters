@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.29.0
+
+- **Ordenar las tareas:** nuevo desplegable «Ordenar por» al lado de «Agrupar por» en la lista de tareas: App y nº de tarea (como hasta ahora: primero con ficheros, luego sin ficheros, cada una en el orden de Octo), Nº de tarea (mayor o menor primero, sin separar por aplicación), Estado (PRG, TEST, TESTC, TMP…) o Título. Si la lista está agrupada, ordena dentro de cada grupo. La elección se recuerda.
+
 ## 1.28.0
 
 - **Colores legibles con cualquier tema:** la aplicación y el estado de cada tarea, y el entorno de cada fuente, se oscurecen sobre fondo claro o se aclaran sobre fondo oscuro lo justo para leerse bien (contraste mínimo 4.5, el de las pautas de accesibilidad). Antes, con algunos temas claros, el azul de PRG o el amarillo del Clon casi no se veían.

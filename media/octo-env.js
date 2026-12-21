@@ -134,7 +134,7 @@
   // «Ordenar por» of the task list (inside each group when grouped).
   var TASK_SORT_OPTIONS = [
     ['app', 'App y nº de tarea'], ['num-desc', 'Nº de tarea (mayor primero)'], ['num-asc', 'Nº de tarea (menor primero)'],
-    ['status', 'Estado'], ['title', 'Título (A-Z)']
+    ['status', 'Estado'], ['title', 'Título (A-Z)'], ['rdi', 'RDI']
   ];
   function validTaskSort(v) { return TASK_SORT_OPTIONS.some(function (o) { return o[0] === v; }); }
   /** «F6288 - ...» → [6288, 'F6288']; no number → [-1, text]. */
@@ -146,6 +146,23 @@
     var x = taskNumber(a.vals.title), y = taskNumber(b.vals.title);
     return (x[0] - y[0]) || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0);
   }
+  /** Order of a character on the IBM i (EBCDIC): blank and symbols, lowercase, uppercase, digits. */
+  function ebcdicRank(ch) {
+    if (ch >= '0' && ch <= '9') { return 3; }
+    if (ch >= 'A' && ch <= 'Z') { return 2; }
+    if (ch >= 'a' && ch <= 'z') { return 1; }
+    return 0;
+  }
+  function cmpEbcdic(x, y) {
+    for (var i = 0; i < x.length && i < y.length; i++) {
+      var a = x.charAt(i), b = y.charAt(i);
+      if (a === b) { continue; }
+      return (ebcdicRank(a) - ebcdicRank(b)) || (a < b ? -1 : 1);
+    }
+    return x.length - y.length;
+  }
+  /** «A8167.5 - ...» → 'A8167.5' (the task code, as RDi lists it). */
+  function taskCode(title) { var m = /^\s*(\S+)/.exec(title || ''); return m ? m[1] : ''; }
   var TASKS = {
     key: 'octoFilters.tasks.v1',
     dims: ['app', 'prog'],
@@ -170,6 +187,7 @@
         case 'num-desc': return -cmpTaskNumber(a, b);
         case 'num-asc': return cmpTaskNumber(a, b);
         case 'status': return (envInfo(a.vals.st).idx - envInfo(b.vals.st).idx) || (a.vals.st < b.vals.st ? -1 : a.vals.st > b.vals.st ? 1 : 0) || -cmpTaskNumber(a, b);
+        case 'rdi': return cmpEbcdic(taskCode(a.vals.title), taskCode(b.vals.title));
         case 'title': return String(a.vals.title).localeCompare(String(b.vals.title), 'es', { sensitivity: 'base' });
         default: return 0;
       }

@@ -75,7 +75,7 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
 - **☑ Ordenar y filtrar** (sort and filter): sorts tasks by application; unticked, the list looks as
   Octo shows it.
 - **Agrupar por** (group by): none, application, programmer, or both.
-- **Ordenar por** (sort by): application and task number (Octo's order), task number (highest or lowest first), status or title; inside each group when grouped. Remembered.
+- **Ordenar por** (sort by): application and task number (Octo's order), task number (highest or lowest first), status, title or **RDI** (the same order as RDi's task list); inside each group when grouped. Remembered.
 - **App:** filter by application, with the number of tasks of each.
 - **Programador** (programmer): dropdown with search; tick up to 5 programmers. Their tasks are
   listed together, in the order you ticked them.
@@ -214,7 +214,7 @@ Encima de la lista de tareas aparece otra barra:
   ese orden, y después el resto por orden alfabético). Dentro de cada aplicación se mantiene el orden
   de Octo. Desmarcada, la lista se ve tal cual la muestra Octo.
 - **Agrupar por**: Sin agrupar, App, Programador, App y programador, o Programador y app.
-- **Ordenar por**: App y nº de tarea (el orden de Octo: con ficheros, luego sin ficheros), Nº de tarea (mayor o menor primero), Estado o Título (A-Z). Con la lista agrupada, ordena dentro de cada grupo. Se recuerda.
+- **Ordenar por**: App y nº de tarea (el orden de Octo: con ficheros, luego sin ficheros), Nº de tarea (mayor o menor primero), Estado, Título (A-Z) o **RDI** (el mismo orden que la lista de tareas de RDi). Con la lista agrupada, ordena dentro de cada grupo. Se recuerda.
   Las cabeceras se pliegan y despliegan con un clic.
 - **App:** `Todas · …`, con el número de tareas de cada una. Se pueden marcar una, varias o
   ninguna (= Todas). El valor de *App:* de cada tarea sale en el color de su aplicación.

@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.30.0
+
+- **Ordenar como RDi:** nueva opción «RDI» en «Ordenar por» de la lista de tareas: el mismo orden que la lista de tareas de RDi (por código de tarea como en el IBM i: las letras van antes que los números, así AA000 sale antes que A10001 y A10001 antes que A5253).
+
 ## 1.29.0
 
 - **Ordenar las tareas:** nuevo desplegable «Ordenar por» al lado de «Agrupar por» en la lista de tareas: App y nº de tarea (como hasta ahora: primero con ficheros, luego sin ficheros, cada una en el orden de Octo), Nº de tarea (mayor o menor primero, sin separar por aplicación), Estado (PRG, TEST, TESTC, TMP…) o Título. Si la lista está agrupada, ordena dentro de cada grupo. La elección se recuerda.

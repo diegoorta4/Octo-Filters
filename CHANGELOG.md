@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.30.1
+
+- **Iconos de la tarea con su color:** en la lista de tareas en una línea, los iconos copiados (p. ej. la nube) salían sin el color que les da Octo. Ahora conservan su color.
+
 ## 1.30.0
 
 - **Ordenar como RDi:** nueva opción «RDI» en «Ordenar por» de la lista de tareas: el mismo orden que la lista de tareas de RDi (por código de tarea como en el IBM i: las letras van antes que los números, así AA000 sale antes que A10001 y A10001 antes que A5253).

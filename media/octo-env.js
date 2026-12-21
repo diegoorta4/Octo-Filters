@@ -1654,7 +1654,10 @@
       var p = ic.parentElement;
       return !(p && String(p.tagName).toLowerCase() === 'svg');
     });
-    var iconSig = icons.map(function (ic) { return ic.outerHTML; }).join('');
+    // Octo colours some icons through the element around them (e.g. the cloud): the copy, out
+    // of there, would lose it, so it gets the colour the original really has.
+    var iconColors = icons.map(function (ic) { return window.getComputedStyle ? getComputedStyle(ic).color : ''; });
+    var iconSig = icons.map(function (ic, i) { return ic.outerHTML + iconColors[i]; }).join('');
     var bgKey = String(backgroundOf(task) || '');
     var key = app + '|' + st + '|' + prog + '|' + iconSig + '|' + bgKey;
     if (!info) {
@@ -1688,6 +1691,7 @@
       icons.forEach(function (ic, i) {
         var copy = ic.cloneNode(true);
         if (copy.removeAttribute) { copy.removeAttribute('id'); }
+        if (iconColors[i] && copy.style) { copy.style.setProperty('color', iconColors[i], 'important'); }
         var w = document.createElement('span');
         w.className = 'oeg-ticon';
         w.title = ic.getAttribute('title') || (ic.closest('[title]') && ic.closest('[title]').getAttribute('title')) || '';

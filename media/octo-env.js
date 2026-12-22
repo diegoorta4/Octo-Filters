@@ -1934,8 +1934,8 @@
     if (!q) {
       SRC.status = '';
       schedule(true);
-      // Back to Octo's list as before: Current (or All with programmers ticked).
-      if (had) { afterProgChange(); }
+      // Octo's list as usual again (by pages, without our filter).
+      if (had) { reloadOctoTasks(true, 300); }
       return;
     }
     SRC.status = 'loading';
@@ -1955,9 +1955,9 @@
       SRC.status = 'ok';
       treeSeq++;
       schedule(true);
-      // Octo loads the tasks of every programmer, all the pages, and keeps only these
-      // (window.__octoTaskFilter): its dropdown goes to All, which reloads by itself.
-      if (setOctoProgrammer('All')) { cancelReload(); } else { reloadOctoTasks(true); }
+      // Searched where the user is: with Octo's filters as they are (Current = own tasks, All = every
+      // programmer's). Octo loads all the pages of that list and keeps only these (window.__octoTaskFilter).
+      reloadOctoTasks(true, 300);
     }, function (e) {
       if (my !== SRC.seq) { return; }
       SRC.status = 'error';

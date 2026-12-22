@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.36.1
+
+- **«Fuente:» busca donde estás:** la búsqueda respeta los filtros de arriba de Octo tal como estén y ya no los cambia. Con Current busca en tus tareas; con All, en las de todos (Octo carga todas las páginas de esa lista y se queda con las que tienen el fuente). Lo mismo con los filtros de aplicación y de estado: el estado de una tarea es el entorno en el que está, así que con el estado en PRG no salen las tareas ya subidas a pruebas; con Open sí.
+
 ## 1.36.0
 
 - **Menú de un fuente en el árbol de tareas:** con el botón derecho sobre un fuente del árbol sale un menú con **Open with** (Solution Editor y Component Editor), **Checkout**, **Promote**, **Move**, **Add to Build Queue**, **Compare with Production** y **Compare with Revision**. Hacen lo mismo que en el menú de ese fuente en la pestaña Solutions de Octo (abren sus mismos asistentes). Checkout y los Compare salen apagados cuando Octo no los permite para ese fuente.

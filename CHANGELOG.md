@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.37.1
+
+- **Copys separadas en el árbol de tareas:** los miembros de un fichero fuente con otro nombre (las copys de QCPYSRC) llegan como `*FILE.PF`, igual que los ficheros físicos, y se mezclaban con ellos. Ahora van en su propio grupo, «*FILE.PF · QCPYSRC», y cada línea dice el fichero, «MICOPY (QCPYSRC)», como en la pestaña Solutions.
+
 ## 1.37.0
 
 - **Paletas para los colores del árbol:** nuevo ajuste `octoFilters.arbolPaleta`, un desplegable en los Ajustes de VS Code para elegir los colores del título de la tarea y de su árbol de fuentes sin escribir ningún código de color: **Según el tema** (por defecto), **Oscura**, **Pastel**, **Clara** o **Sin colores** (como antes de la 1.34.0).

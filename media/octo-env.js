@@ -2197,9 +2197,17 @@
 
   function solName(r) { return r.memberCode || r.iFSObjectCode || r.objectCode || '?'; }
   function solType(r) { return (r.objectType || '') + (r.objectAttribute ? '.' + r.objectAttribute : ''); }
+  // A member of a source file with another name (copys: QCPYSRC / MICOPY) comes as *FILE.PF, like
+  // the data files: Octo's Solutions tab shows it as «QCPYSRC (MICOPY)». Its own group, here.
+  function solFile(r) {
+    var o = String(r.objectCode || '').trim(), m = String(r.memberCode || '').trim();
+    return o && m && o !== m ? o : '';
+  }
+  function solGroup(r) { var f = solFile(r); return (solType(r) || '?') + (f ? ' · ' + f : ''); }
   function solLine(r) {
     var desc = norm(r.memberText || r.objectDescription || '');
-    return solName(r) + ' [' + [r.environmentCode, r.statusField, solType(r)].filter(Boolean).join(' - ') + ']' + (desc ? ' - ' + desc : '');
+    var f = solFile(r);
+    return solName(r) + (f ? ' (' + f + ')' : '') + ' [' + [r.environmentCode, r.statusField, solType(r)].filter(Boolean).join(' - ') + ']' + (desc ? ' - ' + desc : '');
   }
 
   /** The tree of one task, as DOM. */
@@ -2220,7 +2228,7 @@
         if (!sourceHit(r)) { return; }
         var e = r.environmentCode || '?';
         t.closed['env:' + e] = false;
-        t.closed['type:' + e + ':' + (solType(r) || '?')] = false;
+        t.closed['type:' + e + ':' + solGroup(r)] = false;
       });
     }
     function node(cls, depth, text, gk, n) {
@@ -2247,7 +2255,7 @@
       if (t.closed[gEnv]) { return; }
       // By exact type (*FILE.DSPF, *PGM.RPGLE...), alphabetically and closed, as in RDi.
       var byType = {};
-      list.forEach(function (r) { var ty = solType(r) || '?'; (byType[ty] = byType[ty] || []).push(r); });
+      list.forEach(function (r) { var ty = solGroup(r); (byType[ty] = byType[ty] || []).push(r); });
       Object.keys(byType).sort().forEach(function (ty) {
         var gTy = 'type:' + env + ':' + ty;
         if (t.closed[gTy] === undefined) { t.closed[gTy] = true; }

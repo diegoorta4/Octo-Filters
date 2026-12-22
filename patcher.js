@@ -79,6 +79,7 @@ function apply(octoDir, js, config) {
   try { cmp = setCompareTitle(octoDir, !(config && config.compareTitle === false)); } catch (e) { /* sigue con el HTML */ }
   try { if (setSessionHook(octoDir, !(config && config.taskTree === false)) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   try { if (setHandlerHook(octoDir, !(config && config.taskTree === false)) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
+  try { if (setCardHook(octoDir, !(config && config.taskTree === false)) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   try { if (setSolutionsHook(octoDir, true) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   try { if (setSolutionsLoadAll(octoDir, true) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   if (next === html) { return cmp === 'applied' || paged === 'applied' || all === 'applied' || bq === 'applied' || docs === 'applied' ? 'applied' : 'unchanged'; }
@@ -98,6 +99,7 @@ function remove(octoDir) {
   try { cmp = setCompareTitle(octoDir, false); } catch (e) { /* sigue con el HTML */ }
   try { if (setSessionHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   try { if (setHandlerHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
+  try { if (setCardHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   try { if (setSolutionsHook(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   try { if (setSolutionsLoadAll(octoDir, false) === 'applied') { cmp = 'applied'; } } catch (e) { /* sigue con el HTML */ }
   const f = path.join(octoDir, INJECTION_FILE);
@@ -408,6 +410,31 @@ function setSessionHook(octoDir, on) {
   return changed ? 'applied' : found ? 'unchanged' : 'notfound';
 }
 
+// ---- Acciones del menú de un fuente en el árbol de la lista de tareas ------------------------
+// Checkout, Promote, Move, Add to Build Queue y los Compare los hace la tarjeta de un fuente de la
+// pestaña Solutions (componente "tdoms-task-solution"). Se deja su clase a mano para que el script
+// cree una tarjeta suelta con el fuente del árbol y llame a los mismos métodos que su menú:
+//   original:  static \u0275cmp=tt({type:t,selectors:[["tdoms-task-solution"]],...
+//   parcheado: /*OCTO-FILTERS:TS*/static __oegTS=(window.__octoFiltersTS=...||new Set).add(t);/*OCTO-FILTERS:TS-END*/static \u0275cmp=...
+const TS_BEGIN = '/*OCTO-FILTERS:TS*/';
+const TS_END = '/*OCTO-FILTERS:TS-END*/';
+const TS_STRIP = /\/\*OCTO-FILTERS:TS\*\/[\s\S]*?\/\*OCTO-FILTERS:TS-END\*\//g;
+const TS_RE = /static \\u0275cmp=[\w$]+\(\{type:([\w$]+),selectors:\[\["tdoms-task-solution"\]\]/;
+
+/** Pone (on) o quita el gancho de la tarjeta de un fuente en main*.js. Devuelve 'applied', 'unchanged' o 'notfound'. */
+function setCardHook(octoDir, on) {
+  let found = false, changed = false;
+  for (const f of mainFiles(octoDir)) {
+    const src = fs.readFileSync(f, 'utf8');
+    const clean = src.replace(TS_STRIP, '');
+    if (TS_RE.test(clean)) { found = true; }
+    const out = on ? clean.replace(new RegExp(TS_RE.source, 'g'), (m0, cls) =>
+      TS_BEGIN + 'static __oegTS=(window.__octoFiltersTS=window.__octoFiltersTS||new Set).add(' + cls + ');' + TS_END + m0) : clean;
+    if (out !== src) { fs.writeFileSync(f, out, 'utf8'); changed = true; }
+  }
+  return changed ? 'applied' : found ? 'unchanged' : 'notfound';
+}
+
 // ---- Abrir un fuente desde el árbol de la lista de tareas ------------------------------
 // Octo abre los fuentes de Solutions con su TdOmsOctoEventHandler (dist/extension.js), que guarda
 // su instancia en la clase. Se deja la clase a mano para nuestro comando octoFilters.abrirSolucion:
@@ -508,4 +535,4 @@ function isApplied(octoDir) {
   try { return fs.readFileSync(path.join(octoDir, INJECTION_FILE), 'utf8').indexOf(BEGIN) >= 0; } catch (e) { return false; }
 }
 
-module.exports = { findOctoDirs, apply, remove, isApplied, strip, buildBlock, setTaskPageSize, PAGE_RES, setLoadAllTasks, LOADALL_RE, removeBuildQueueHook, setDocsHook, setCompareTitle, setSessionHook, setHandlerHook, setSolutionsHook, setSolutionsLoadAll, compareLeft, compareRight, compareTitle, INJECTION_FILE, BEGIN, END };
+module.exports = { findOctoDirs, apply, remove, isApplied, strip, buildBlock, setTaskPageSize, PAGE_RES, setLoadAllTasks, LOADALL_RE, removeBuildQueueHook, setDocsHook, setCompareTitle, setSessionHook, setHandlerHook, setCardHook, setSolutionsHook, setSolutionsLoadAll, compareLeft, compareRight, compareTitle, INJECTION_FILE, BEGIN, END };

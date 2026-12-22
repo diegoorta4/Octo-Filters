@@ -91,6 +91,12 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
   source shows `NAME [ENVIRONMENT - STATUS - TYPE] - description`; **double click** opens it as from
   Octo's Solutions tab. Turned off with `octoFilters.arbolTareas`. The colours of the task title and of
   each level of the tree (environment, type, member) can be chosen with `octoFilters.arbolColores`.
+  **Right click** on a source: Open with (Solution Editor, Component Editor), Checkout, Promote, Move,
+  Add to Build Queue, Compare with Production and Compare with Revision, as in its Solutions menu.
+  The tree is read again when unfolded, when going back to the list and on Octo's refresh.
+- **Fuente** (source): type a program name, or part of it (e.g. `PDP200`), and press Enter. The list
+  keeps the tasks, of every programmer, that have a source with that name, with their tree open on it.
+  Esc or «Quitar filtro» go back to the usual list.
 - **App:** filter by application, with the number of tasks of each.
 - **Programador** (programmer): dropdown with search; tick up to 5 programmers. Their tasks are
   listed together, in the order you ticked them.
@@ -247,6 +253,12 @@ Encima de la lista de tareas aparece otra barra:
   Cada fuente sale como `NOMBRE [ENTORNO - ESTADO - TIPO] - descripción`; con **doble clic** se abre
   como desde la pestaña Solutions de Octo. Se quita con `octoFilters.arbolTareas`. El color del título
   de la tarea y de cada nivel del árbol (entorno, tipo, miembro) se elige con `octoFilters.arbolColores`.
+  Con el **botón derecho** sobre un fuente: Open with (Solution Editor, Component Editor), Checkout,
+  Promote, Move, Add to Build Queue, Compare with Production y Compare with Revision, como en su menú
+  de Solutions. El árbol se vuelve a leer al desplegarlo, al volver a la lista y al actualizar Octo.
+- **Fuente:** escribe un programa, o parte (p. ej. `PDP200`), y pulsa Enter. La lista se queda con las
+  tareas, de todos los programadores, que tienen un fuente con ese nombre, con su árbol desplegado en
+  él (Octo pasa a All y carga todas las páginas). Esc o «Quitar filtro» vuelven a la lista de siempre.
 - **App:** `Todas · …`, con el número de tareas de cada una. Se pueden marcar una, varias o
   ninguna (= Todas). El valor de *App:* de cada tarea sale en el color de su aplicación.
 - **Programador:** desplegable con todos los programadores (los del filtro *Current* de Octo y los

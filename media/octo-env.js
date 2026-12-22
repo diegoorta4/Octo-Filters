@@ -255,9 +255,18 @@
       }
       l1.appendChild(opts);
     },
-    extraSig: function (counts) { return [this.state.filters.prog, programmerOptions(counts), dd.open, dd.pending, RDI_THEME, THIN_TITLES]; },
-    extraLines: function (bar, counts) { bar.appendChild(programmerLine(this, counts)); }
+    extraSig: function (counts) {
+      return [this.state.filters.prog, programmerOptions(counts), dd.open, dd.pending, RDI_THEME, THIN_TITLES,
+        SRC.q, SRC.status, SRC.msg, SRC.more, Object.keys(SRC.keys).length];
+    },
+    extraLines: function (bar, counts) {
+      bar.appendChild(programmerLine(this, counts));
+      if (TASK_TREE) { bar.appendChild(sourceLine()); }
+    }
   };
+  // «Fuente:» search: the tasks that have a source whose name contains a text (asked to the server,
+  // table OMEROV1). keys: "APP|TASK" of those tasks; missing: the ones not in Octo's list.
+  var SRC = { q: '', input: '', status: '', msg: '', more: false, keys: {}, missing: [], focus: false, seq: 0 };
   // Task list state is NOT restored: every start / reload begins as when first opened
   // (default settings, no filters, Octo's programmer dropdown on Current). Only «Ordenar por» is kept.
   try { var savedSort = localStorage.getItem('octoFilters.tasks.sort'); if (validTaskSort(savedSort)) { TASKS.state.sortBy = savedSort; } } catch (e) { /* ignore */ }
@@ -373,6 +382,30 @@
     '.oeg-tree-src{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:3px;}',
     '.oeg-tree-src:hover{background:rgba(128,128,128,.18);}',
     '.oeg-tree-src.oeg-tree-opening{background:rgba(128,128,128,.32);}',
+    '.oeg-tree-src.oeg-tree-hit{font-weight:700;text-decoration:underline;text-underline-offset:2px;}',
+    '.oeg-src-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}',
+    '.oeg-src-input{width:170px;font-size:12px;padding:1px 6px;border-radius:3px;' +
+      'background:var(--vscode-input-background,transparent);color:var(--vscode-input-foreground,inherit);' +
+      'border:1px solid var(--vscode-input-border,rgba(128,128,128,.5));}',
+    '.oeg-src-input:focus{outline:1px solid var(--vscode-focusBorder,#007fd4);}',
+    '.oeg-src-btn{background:none;border:none;color:inherit;cursor:pointer;padding:0 4px;font-size:12px;}',
+    '.oeg-tree-menu{position:fixed;z-index:100000;min-width:210px;padding:4px 0;font-size:12px;border-radius:5px;' +
+      'background:var(--vscode-menu-background,#fff);color:var(--vscode-menu-foreground,#222);' +
+      'border:1px solid var(--vscode-menu-border,rgba(128,128,128,.35));box-shadow:0 2px 8px rgba(0,0,0,.3);user-select:none;}',
+    '.oeg-tree-menu-head{padding:3px 12px 5px;opacity:.7;font-weight:600;white-space:nowrap;}',
+    '.oeg-tree-menu-item{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;white-space:nowrap;}',
+    '.oeg-tree-menu-item i{width:14px;text-align:center;}',
+    '.oeg-tree-menu-item:hover{background:var(--vscode-menu-selectionBackground,rgba(128,128,128,.25));color:var(--vscode-menu-selectionForeground,inherit);}',
+    '.oeg-tree-menu-item.oeg-off{opacity:.45;cursor:default;}',
+    '.oeg-tree-menu-item.oeg-off:hover{background:none;color:inherit;}',
+    '.oeg-tree-menu-item.oeg-has-sub{position:relative;}',
+    '.oeg-tree-menu-arrow{margin-left:auto;padding-left:14px;}',
+    '.oeg-tree-menu.oeg-tree-sub{display:none;position:absolute;left:100%;top:-5px;min-width:170px;}',
+    '.oeg-tree-menu.oeg-tree-sub.oeg-sub-left{left:auto;right:100%;}',
+    '.oeg-has-sub:hover > .oeg-tree-sub{display:block;}',
+    '.oeg-tree-menu-sep{height:1px;margin:4px 0;background:var(--vscode-menu-separatorBackground,rgba(128,128,128,.3));}',
+    '.oeg-tree-toast{position:fixed;z-index:100001;max-width:310px;padding:6px 10px;font-size:12px;border-radius:4px;' +
+      'background:var(--vscode-notifications-background,#333);color:var(--vscode-notifications-foreground,#fff);box-shadow:0 2px 8px rgba(0,0,0,.35);}',
     '.oeg-tree-msg{font-style:italic;}',
     '.oeg-loc{margin-left:8px;margin-right:6px;white-space:nowrap;}',
     '.oeg-loc-up .oeg-loc{display:none !important;}',
@@ -476,6 +509,8 @@
   }
   // skipDim: ignore that dimension's own filter (for the counts shown on its chips).
   function passes(view, it, counts, skipDim) {
+    // «Fuente:» search: only the tasks that have that source.
+    if (view === TASKS && SRC.status === 'ok' && !SRC.keys[it.vals.app + '|' + it.vals.fix]) { return false; }
     return view.dims.every(function (d) {
       if (d === skipDim) { return true; }
       // Strict dims (programmers): the selection applies even if a selected value has no items here.
@@ -629,8 +664,16 @@
   var LOAD_ALL = CFG.tasksLoadAll !== false;
   window.__octoTaskFilter = function () {
     var sel = TASKS.state.enabled ? TASKS.state.filters.prog.slice() : [];
-    if (!LOAD_ALL || !sel.length) { return null; }
+    // «Fuente:» search: only the tasks found, of every programmer.
+    var keys = SRC.status === 'ok' ? SRC.keys : null;
+    if (!LOAD_ALL || (!sel.length && !keys)) { return null; }
     return function (rec) {
+      if (keys) {
+        var k = '';
+        try { k = norm(String(rec.getApplicationCode() || '')).toUpperCase() + '|' + norm(String(rec.getFixNumber() || '')); } catch (e) { return true; }
+        if (!keys[k]) { return false; }
+        if (!sel.length) { return true; }
+      }
       var p = '';
       try { p = norm(String(rec && rec.getProgrammer ? rec.getProgrammer() || '' : '')); } catch (e) { return true; }
       return sel.indexOf(p) >= 0 || (!p && sel.indexOf('(sin programador)') >= 0);
@@ -1830,12 +1873,17 @@
 
   /** All the sources of a task, every page (the server gives 50 at a time). */
   function fetchTaskSolutions(app, fix) {
+    return fetchSources([{ field: 'applicationCode', value: app, operator: 'EQ' }, { field: 'fixNumber', value: fix, operator: 'EQ' }], 40);
+  }
+
+  /** Records of OMEROV1 (sources of tasks) that meet the selections, up to maxPages pages of 50. */
+  function fetchSources(selections, maxPages) {
     var s = tdomsSession();
     if (!s) { return Promise.reject(new Error('No se encuentra la sesión de Octo (recarga la ventana).')); }
     var all = [];
     function page(n) {
       var body = { listInput: { pageNumber: n, recordsPerPage: 50, returnFields: [], returnTotalRecords: true,
-        fieldSelections: [{ field: 'applicationCode', value: app, operator: 'EQ' }, { field: 'fixNumber', value: fix, operator: 'EQ' }],
+        fieldSelections: selections,
         table: 'OMEROV1', skipChecks: false }, returnExtendedMessageText: false };
       return fetch(s.base + '/OMRDBA/get', {
         method: 'POST',
@@ -1853,11 +1901,126 @@
         var recs = (j && j.records) || [];
         all = all.concat(recs);
         var total = j && j.listStatus && +j.listStatus.totalRecords;
-        if (recs.length === 50 && (!total || all.length < total) && n < 40) { return page(n + 1); }
+        if (recs.length === 50 && (!total || all.length < total) && n < maxPages) { return page(n + 1); }
+        all.total = total || all.length;
         return all;
       });
     }
     return page(1);
+  }
+
+  // ---- «Fuente:» search ------------------------------------------------------------------------
+  // The server is asked for the sources whose member or object contains the text (both, up to
+  // SRC_PAGES pages of 50 each). The list keeps the tasks that have one, with their tree open
+  // on it; the tasks that have one but are not in Octo's list are named below the field.
+  var SRC_PAGES = 4, srcTimer = null;
+
+  function runSourceSearch(text) {
+    var q = norm(text || '').toUpperCase();
+    SRC.input = text || '';
+    if (srcTimer) { clearTimeout(srcTimer); srcTimer = null; }
+    if (q === SRC.q && SRC.status !== 'error') { return; }
+    // Trees opened by the previous search are closed again.
+    Object.keys(treeState).forEach(function (k) {
+      var t = treeState[k];
+      t.hitQ = ''; t.srcQ = '';
+      if (t.bySearch) { t.open = false; t.bySearch = false; }
+    });
+    var my = ++SRC.seq;
+    var had = SRC.status === 'ok';
+    userTouched = true;                      // the start-up phase must not put Current back
+    SRC.q = q; SRC.keys = {}; SRC.missing = []; SRC.msg = ''; SRC.more = false;
+    treeSeq++;
+    if (!q) {
+      SRC.status = '';
+      schedule(true);
+      // Back to Octo's list as before: Current (or All with programmers ticked).
+      if (had) { afterProgChange(); }
+      return;
+    }
+    SRC.status = 'loading';
+    schedule(true);
+    Promise.all([
+      fetchSources([{ field: 'memberCode', value: q, operator: 'CONTAINS' }], SRC_PAGES),
+      fetchSources([{ field: 'objectCode', value: q, operator: 'CONTAINS' }], SRC_PAGES)
+    ]).then(function (res) {
+      if (my !== SRC.seq) { return; }
+      res.forEach(function (recs) {
+        if (recs.total > recs.length) { SRC.more = true; }
+        recs.forEach(function (r) {
+          var app = norm(String(r.applicationCode || '')).toUpperCase(), fix = norm(String(r.fixNumber || ''));
+          if (app && fix) { SRC.keys[app + '|' + fix] = true; }
+        });
+      });
+      SRC.status = 'ok';
+      treeSeq++;
+      schedule(true);
+      // Octo loads the tasks of every programmer, all the pages, and keeps only these
+      // (window.__octoTaskFilter): its dropdown goes to All, which reloads by itself.
+      if (setOctoProgrammer('All')) { cancelReload(); } else { reloadOctoTasks(true); }
+    }, function (e) {
+      if (my !== SRC.seq) { return; }
+      SRC.status = 'error';
+      SRC.msg = (e && e.message) || String(e);
+      schedule(true);
+    });
+  }
+
+  /** Does the source rec match the «Fuente:» search? */
+  function sourceHit(r) {
+    if (SRC.status !== 'ok' || !SRC.q) { return false; }
+    return String(r.memberCode || '').toUpperCase().indexOf(SRC.q) >= 0 ||
+      String(r.objectCode || '').toUpperCase().indexOf(SRC.q) >= 0;
+  }
+
+  function sourceLine() {
+    var line = document.createElement('div'); line.className = 'oeg-line oeg-src-line';
+    var lbl = document.createElement('span'); lbl.className = 'oeg-dim'; lbl.textContent = 'Fuente:';
+    line.appendChild(lbl);
+    var inp = document.createElement('input');
+    inp.type = 'text'; inp.className = 'oeg-src-input'; inp.spellcheck = false;
+    inp.placeholder = 'Programa (p. ej. PDP200)';
+    inp.title = 'Tareas que tienen un fuente cuyo nombre contiene este texto';
+    inp.value = SRC.input;
+    ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'keyup', 'keypress'].forEach(function (ev) {
+      inp.addEventListener(ev, function (e) { e.stopPropagation(); });
+    });
+    inp.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); runSourceSearch(inp.value); }
+      else if (e.key === 'Escape') { inp.value = ''; runSourceSearch(''); }
+    });
+    inp.addEventListener('input', function () {
+      SRC.input = inp.value;
+      if (srcTimer) { clearTimeout(srcTimer); }
+      var v = inp.value;
+      srcTimer = setTimeout(function () { var n = norm(v).length; if (n >= 3 || n === 0) { runSourceSearch(v); } }, 900);
+    });
+    inp.addEventListener('focus', function () { SRC.focus = true; });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== inp) { SRC.focus = false; } }, 0); });
+    line.appendChild(inp);
+    var go = document.createElement('button'); go.type = 'button'; go.className = 'oeg-src-btn'; go.title = 'Buscar';
+    go.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i>';
+    go.addEventListener('click', function (ev) { ev.stopPropagation(); runSourceSearch(inp.value); });
+    line.appendChild(go);
+    if (SRC.q) {
+      var clr = document.createElement('button'); clr.type = 'button'; clr.className = 'oeg-chip'; clr.textContent = 'Quitar filtro';
+      clr.style.setProperty('--oeg-c', '#6b7280');
+      clr.addEventListener('click', function (ev) { ev.stopPropagation(); runSourceSearch(''); });
+      line.appendChild(clr);
+    }
+    var note = null;
+    if (SRC.status === 'loading') { note = 'Buscando tareas con «' + SRC.q + '»…'; }
+    else if (SRC.status === 'error') { note = 'No se ha podido buscar: ' + SRC.msg; }
+    else if (SRC.status === 'ok') {
+      if (!Object.keys(SRC.keys).length) { note = 'Ninguna tarea tiene un fuente con «' + SRC.q + '».'; }
+      else if (SRC.more) { note = 'Hay muchos fuentes con «' + SRC.q + '» y no se han leído todos: escribe más letras.'; }
+    }
+    if (note) { var nd = document.createElement('div'); nd.className = 'oeg-note'; nd.textContent = note; line.appendChild(nd); }
+    if (SRC.focus) {
+      setTimeout(function () { try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { /* ignore */ } }, 0);
+    }
+    return line;
   }
 
   // ---- Solutions of a task shown by pages ---------------------------------------------------
@@ -1969,12 +2132,52 @@
     var t = treeState[k] || (treeState[k] = { open: false, closed: {} });
     t.open = !t.open;
     treeSeq++;
-    if (t.open && t.status !== 'ok' && t.status !== 'loading') {
-      t.status = 'loading';
-      fetchTaskSolutions(app, fix).then(function (recs) { t.status = 'ok'; t.recs = recs; treeSeq++; schedule(true); },
-        function (e) { t.status = 'error'; t.msg = (e && e.message) || String(e); treeSeq++; schedule(true); });
-    }
+    // Read again on every opening: a Checkout / Promote / Move may have changed the sources.
+    if (t.open) { loadTree(t, app, fix); }
     schedule(true);
+  }
+
+  /** Reads the task's sources; while a reload runs, the tree keeps showing the ones it had. */
+  function loadTree(t, app, fix) {
+    if (t.busy) { return; }
+    t.busy = true;
+    t.loadedAt = Date.now();
+    if (t.status !== 'ok') { t.status = 'loading'; }
+    fetchTaskSolutions(app, fix).then(function (recs) {
+      t.busy = false; t.status = 'ok'; t.recs = recs; treeSeq++; schedule(true);
+    }, function (e) {
+      t.busy = false;
+      if (t.status !== 'ok') { t.status = 'error'; t.msg = (e && e.message) || String(e); }
+      treeSeq++; schedule(true);
+    });
+  }
+
+  /** Reads again the sources of every open tree (back to the list, or Octo's refresh). */
+  var lastTreeReload = 0;
+  function reloadOpenTrees() {
+    var now = Date.now();
+    if (now - lastTreeReload < 2000) { return; }
+    lastTreeReload = now;
+    Object.keys(treeState).forEach(function (k) {
+      var t = treeState[k], p = k.split('|');
+      if (t.open) { loadTree(t, p[0], p[1]); }
+    });
+  }
+
+  if (TASK_TREE) {
+    window.addEventListener('focus', reloadOpenTrees);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { reloadOpenTrees(); } });
+    // Octo's refresh button (title / tooltip «Refresh»).
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest && e.target.closest('[title],[aria-label],[ngbtooltip],[mattooltip]');
+      if (!el || (el.closest && el.closest('.oeg-tree, .oeg-tree-menu'))) { return; }
+      var tip = el.getAttribute('title') || el.getAttribute('aria-label') || el.getAttribute('ngbtooltip') || el.getAttribute('mattooltip') || '';
+      var ic = el.querySelector && el.querySelector('i');
+      if (/refresh|reload|actualizar/i.test(tip) || (ic && /fa-(rotate|arrows-rotate|sync|refresh)/.test(ic.className))) {
+        lastTreeReload = 0;
+        setTimeout(reloadOpenTrees, 300);
+      }
+    }, true);
   }
 
   function solName(r) { return r.memberCode || r.iFSObjectCode || r.objectCode || '?'; }
@@ -1995,6 +2198,16 @@
     var byEnv = {};
     recs.forEach(function (r) { var e = r.environmentCode || '?'; (byEnv[e] = byEnv[e] || []).push(r); });
     var envs = Object.keys(byEnv).sort(function (a, b) { return (envInfo(a).idx - envInfo(b).idx) || (a < b ? -1 : a > b ? 1 : 0); });
+    // «Fuente:» search: open the groups that hold the sources found (once per search).
+    if (SRC.status === 'ok' && SRC.q && t.hitQ !== SRC.q) {
+      t.hitQ = SRC.q;
+      recs.forEach(function (r) {
+        if (!sourceHit(r)) { return; }
+        var e = r.environmentCode || '?';
+        t.closed['env:' + e] = false;
+        t.closed['type:' + e + ':' + (solType(r) || '?')] = false;
+      });
+    }
     function node(cls, depth, text, gk, n) {
       var d = document.createElement('div');
       d.className = cls;
@@ -2028,6 +2241,7 @@
         byType[ty].forEach(function (r) {
           var d = node('oeg-tree-src', 2, solLine(r));
           d.setAttribute('data-oeg-i', String(recs.indexOf(r)));
+          if (sourceHit(r)) { d.classList.add('oeg-tree-hit'); }
           d.title = 'Doble clic para abrir el fuente';
         });
       });
@@ -2052,6 +2266,156 @@
       [[JSON.stringify({ sol: rec, base: s.base, token: s.token })]]);
   }
 
+  // ---- Right-click menu on a source of the tree ---------------------------------------------
+  // The actions are those of the source's card in Octo's Solutions tab (component
+  // "tdoms-task-solution", whose class the patcher leaves in window.__octoFiltersTS): a loose card
+  // is made with the tree's source and the same method as its menu is called.
+  var TREE_ACTIONS = [
+    { label: 'Open with', icon: 'fa-regular fa-folder-open', children: [
+      { id: 'solEditor', label: 'Solution Editor', icon: 'fa-solid fa-file-lines' },
+      { id: 'cmpEditor', label: 'Component Editor', icon: 'fa-solid fa-pen-to-square' }
+    ] },
+    { sep: true },
+    { id: 'checkout', label: 'Checkout', icon: 'fa-solid fa-download' },
+    { id: 'promote', label: 'Promote', icon: 'fa-solid fa-rocket' },
+    { id: 'move', label: 'Move', icon: 'fa-solid fa-right-left' },
+    { sep: true },
+    { id: 'bq', label: 'Add to Build Queue', icon: 'fa-solid fa-list-check' },
+    { sep: true },
+    { id: 'cmpProd', label: 'Compare with Production', icon: 'fa-solid fa-code-compare' },
+    { id: 'cmpRev', label: 'Compare with Revision', icon: 'fa-solid fa-code-branch' }
+  ];
+
+  /** A loose Octo source card holding rec (the OMEROV1 record), with a live session if there is one. */
+  function treeCard(rec) {
+    var classes = [], err = null, fallback = null;
+    if (window.__octoFiltersTS && window.__octoFiltersTS.forEach) { window.__octoFiltersTS.forEach(function (c) { classes.push(c); }); }
+    // Any getter of the probe answers '': it only serves to learn the card's solution class.
+    var probe = typeof Proxy === 'function' ? new Proxy({}, { get: function () { return function () { return ''; }; } }) : null;
+    for (var i = 0; i < classes.length; i++) {
+      try {
+        var card = new classes[i]();
+        var Sol = card.convertObjectOrDetailToSolution(probe).constructor;
+        var sol = new Sol();
+        sol = sol.fromMap(new Map(Object.keys(rec).map(function (key) { return [key, rec[key]]; }))) || sol;
+        card.solution = sol;
+        var ci = card.connectionInfo;
+        if (ci && ci.getAccessToken && ci.getAccessToken()) { return card; }
+        fallback = fallback || card;
+      } catch (e) { err = e; }
+    }
+    if (fallback) { return fallback; }
+    throw err || new Error('Octo no ha cargado la tarjeta de un fuente: recarga la ventana.');
+  }
+
+  function treeToast(text, x, y) {
+    var d = document.createElement('div');
+    d.className = 'oeg-tree-toast';
+    d.textContent = text;
+    d.style.left = Math.max(4, Math.min(x, window.innerWidth - 320)) + 'px';
+    d.style.top = Math.max(4, y) + 'px';
+    document.body.appendChild(d);
+    setTimeout(function () { d.remove(); }, 6000);
+  }
+
+  function runTreeAction(id, rec, x, y) {
+    var card;
+    try { card = treeCard(rec); } catch (e) { treeToast(String(e && e.message || e), x, y); return; }
+    var ev = new Event('click');
+    try {
+      if (id === 'solEditor') { card.handleOpenSolutionEditor(); }
+      else if (id === 'cmpEditor') { card.handleOpenComponentEditor(); }
+      else if (id === 'checkout') { card.handleTransfer(card.TRANSFER_TYPE_CHECKOUT || 'Checkout', card.TRANSFER_METHOD_COPY || 'Copy'); }
+      else if (id === 'promote') { card.handleTransfer(card.TRANSFER_TYPE_PROMOTE || 'Promote', card.TRANSFER_METHOD_MOVE || 'Move'); }
+      else if (id === 'move') { card.handleTransfer(card.TRANSFER_TYPE_TRANSFER || 'Transfer', card.TRANSFER_METHOD_MOVE || 'Move'); }
+      else if (id === 'bq') { card.handleAddToBuildQueue(ev); }
+      else if (id === 'cmpProd') { card.handleCompareWithProduction(ev); }
+      else if (id === 'cmpRev') { card.handleCompareWithRevision(ev); }
+    } catch (e) { treeToast('Octo: ' + (e && e.message || e), x, y); return; }
+    // Octo's handlers keep their errors in errorAlert (shown by the card, which here is not drawn).
+    setTimeout(function () {
+      var a = card.errorAlert;
+      if (a) { treeToast('Octo: ' + (a.message || (a.asString && a.asString(true, true, false)) || a), x, y); }
+    }, 2500);
+  }
+
+  function closeTreeMenu() {
+    var m = document.querySelector('.oeg-tree-menu');
+    if (m) { m.remove(); }
+  }
+
+  function openTreeMenu(rec, src, x, y) {
+    closeTreeMenu();
+    var probe = null;
+    try { probe = treeCard(rec); } catch (e) { /* every item still tries, and says why it can't */ }
+    var m = document.createElement('div');
+    m.className = 'oeg-tree-menu';
+    var head = document.createElement('div');
+    head.className = 'oeg-tree-menu-head';
+    head.textContent = solName(rec) + ' · ' + (rec.environmentCode || '');
+    m.appendChild(head);
+    function addItems(box, list) {
+      list.forEach(function (a) {
+        if (a.sep) { var s = document.createElement('div'); s.className = 'oeg-tree-menu-sep'; box.appendChild(s); return; }
+        var it = document.createElement('div');
+        it.className = 'oeg-tree-menu-item';
+        var off = false;
+        try {
+          if (probe && a.id === 'checkout' && probe.canCheckout) { off = !probe.canCheckout(); }
+          if (probe && (a.id === 'cmpProd' || a.id === 'cmpRev') && probe.isSourceAvailable) { off = !probe.isSourceAvailable(); }
+        } catch (e) { off = false; }
+        if (off) { it.classList.add('oeg-off'); }
+        var ic = document.createElement('i');
+        ic.className = a.icon;
+        it.appendChild(ic);
+        it.appendChild(document.createTextNode(a.label));
+        if (a.children) {
+          // Submenu (Open with): opens on hover, to the right or, without room, to the left.
+          it.classList.add('oeg-has-sub');
+          var arrow = document.createElement('span');
+          arrow.className = 'oeg-tree-menu-arrow';
+          arrow.textContent = '▸';
+          it.appendChild(arrow);
+          var sub = document.createElement('div');
+          sub.className = 'oeg-tree-menu oeg-tree-sub';
+          addItems(sub, a.children);
+          it.appendChild(sub);
+          it.addEventListener('mouseenter', function () {
+            var r = it.getBoundingClientRect();
+            sub.classList.toggle('oeg-sub-left', r.right + 220 > window.innerWidth);
+          });
+          it.addEventListener('click', function (e) { e.stopPropagation(); });
+          box.appendChild(it);
+          return;
+        }
+        it.addEventListener('click', function (e) {
+          e.stopPropagation();
+          closeTreeMenu();
+          if (off) { return; }
+          src.classList.add('oeg-tree-opening');
+          setTimeout(function () { src.classList.remove('oeg-tree-opening'); }, 1500);
+          runTreeAction(a.id, rec, x, y);
+        });
+        box.appendChild(it);
+      });
+    }
+    addItems(m, TREE_ACTIONS);
+    ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(function (ev) {
+      m.addEventListener(ev, function (e) { e.stopPropagation(); if (ev === 'contextmenu') { e.preventDefault(); } });
+    });
+    document.body.appendChild(m);
+    var r = m.getBoundingClientRect();
+    m.style.left = Math.max(2, Math.min(x, window.innerWidth - r.width - 4)) + 'px';
+    m.style.top = Math.max(2, Math.min(y, window.innerHeight - r.height - 4)) + 'px';
+  }
+
+  if (TASK_TREE) {
+    document.addEventListener('mousedown', function (e) { if (!(e.target.closest && e.target.closest('.oeg-tree-menu'))) { closeTreeMenu(); } }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeTreeMenu(); } }, true);
+    window.addEventListener('blur', closeTreeMenu);
+    document.addEventListener('scroll', closeTreeMenu, true);
+  }
+
   /** The ▸ before the task title and, when open, its tree at the end of the task. */
   function taskTree(task, app, fix) {
     var a = task.querySelector('a');
@@ -2065,12 +2429,20 @@
     }
     var k = treeKey(app, fix);
     var t = treeState[k] || { open: false };
+    // «Fuente:» search: the tasks found open their tree (once per search: the user may close it).
+    if (SRC.status === 'ok' && SRC.keys[k] && t.srcQ !== SRC.q) {
+      t = treeState[k] || (treeState[k] = { open: false, closed: {} });
+      t.srcQ = SRC.q;
+      if (!t.open) { t.open = true; t.bySearch = true; treeSeq++; loadTree(t, app, fix); }
+    }
     if (!tog) {
       tog = document.createElement('span');
       tog.className = 'oeg-tt';
       tog.title = 'Ver los fuentes de la tarea';
       ['pointerdown', 'mousedown', 'mouseup', 'dblclick'].forEach(function (ev) { tog.addEventListener(ev, function (e) { e.stopPropagation(); }); });
       a.parentNode.insertBefore(tog, a);
+      // Octo drew this task anew (its refresh, or the list read again): read the open tree again.
+      if (t.open && treeState[k] && Date.now() - (t.loadedAt || 0) > 3000) { t.loadedAt = Date.now(); loadTree(t, app, fix); }
     }
     tog.setAttribute('data-oeg-k', k);
     tog.onclick = function (e) { e.stopPropagation(); e.preventDefault(); toggleTree(app, fix); };
@@ -2086,9 +2458,14 @@
     var box = buildTree(k, t);
     box.setAttribute('data-oeg-sig', sig);
     if (titleColor) { box.style.setProperty('color', titleColor, 'important'); }
-    ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick'].forEach(function (ev) {
+    ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(function (ev) {
       box.addEventListener(ev, function (e) {
         e.stopPropagation();
+        if (ev === 'contextmenu') {
+          var cs = e.target.closest && e.target.closest('[data-oeg-i]');
+          if (cs) { e.preventDefault(); openTreeMenu(t.recs && t.recs[+cs.getAttribute('data-oeg-i')], cs, e.clientX, e.clientY); }
+          return;
+        }
         if (ev === 'dblclick') {
           var src = e.target.closest && e.target.closest('[data-oeg-i]');
           if (src) { e.preventDefault(); openTreeSource(t.recs && t.recs[+src.getAttribute('data-oeg-i')], src); }
@@ -2106,6 +2483,7 @@
   function processTasks() {
     startOctoProgrammer();
     var lists = new Map();
+    var present = {};
     var tasks = document.querySelectorAll(TASK_SELECTOR);
     Array.prototype.forEach.call(tasks, function (task) {
       var val = labelValue(task, TASK_APP_LABELS);
@@ -2124,9 +2502,13 @@
       var ta = task.querySelector('a');
       var title = '';
       if (ta) { Array.prototype.forEach.call(ta.childNodes, function (n) { if (!(n.nodeType === 1 && n.classList.contains('oeg-tinfo'))) { title += n.textContent; } }); }
-      try { taskTree(task, app, taskCode(norm(title))); } catch (e) { console.warn('[octo-env] task tree', e); }
-      addToList(lists, task, TASK_SELECTOR, { app: app, prog: prog || '(sin programador)', st: stEl ? norm(stEl.textContent).toUpperCase() : '', title: norm(title) }, tasks.length === 1);
+      var fix = taskCode(norm(title));
+      present[app + '|' + fix] = true;
+      try { taskTree(task, app, fix); } catch (e) { console.warn('[octo-env] task tree', e); }
+      addToList(lists, task, TASK_SELECTOR, { app: app, prog: prog || '(sin programador)', st: stEl ? norm(stEl.textContent).toUpperCase() : '', title: norm(title), fix: fix }, tasks.length === 1);
     });
+    var missing = SRC.status === 'ok' ? Object.keys(SRC.keys).filter(function (k) { return !present[k]; }).sort() : [];
+    if (missing.join() !== SRC.missing.join()) { SRC.missing = missing; }
     if (lists.size) {
       var progs = {};
       lists.forEach(function (items) { items.forEach(function (it) { progs[it.vals.prog] = true; }); });

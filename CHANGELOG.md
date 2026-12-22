@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.36.0
+
+- **Menú de un fuente en el árbol de tareas:** con el botón derecho sobre un fuente del árbol sale un menú con **Open with** (Solution Editor y Component Editor), **Checkout**, **Promote**, **Move**, **Add to Build Queue**, **Compare with Production** y **Compare with Revision**. Hacen lo mismo que en el menú de ese fuente en la pestaña Solutions de Octo (abren sus mismos asistentes). Checkout y los Compare salen apagados cuando Octo no los permite para ese fuente.
+- **Buscar tareas por programa:** nuevo campo **«Fuente:»** en la lista de tareas, debajo de «Programador». Escribes un programa (o parte, p. ej. `PDP200`) y la lista se queda con las tareas que tienen un fuente con ese nombre, con su árbol desplegado y el fuente marcado. Busca en el servidor (miembro y objeto) y en las tareas de todos los programadores: Octo pasa a All, carga todas las páginas y se queda solo con esas tareas (con los filtros de Octo de arriba, p. ej. Open). Al quitarlo vuelve a Current. Enter o la lupa buscan; Esc o «Quitar filtro» lo quitan.
+- **El árbol se actualiza:** los fuentes de una tarea se vuelven a leer al desplegarla, al volver a la lista (por ejemplo, tras cerrar el asistente de un Checkout) y al actualizar la lista de Octo. Antes se quedaban como la primera vez.
+
 ## 1.35.0
 
 - **Solutions en una sola lista:** Octo pide las soluciones de una tarea de 50 en 50 (el servidor de TD/OMS no admite páginas más grandes: rechazó 150) y las muestra por páginas, ordenadas por nombre, así que en una tarea grande cada tipo salía repartido (3 CLP en la página 1, otro en la 2 y otro en la 3). Ahora, al abrir la pestaña, se piden todas las páginas y se juntan en una sola lista, sin paginador: los grupos, las pastillas y los filtros ven toda la tarea, como el árbol de la lista de tareas. Hasta 500 soluciones (10 páginas); con más, Octo sigue por páginas.

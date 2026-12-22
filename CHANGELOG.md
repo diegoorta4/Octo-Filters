@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.36.2
+
+- **Lista de tareas vacía sin cabeceras viejas:** cuando con los filtros no quedaba ninguna tarea (por ejemplo, buscando un fuente en Current que solo tiene otro programador), seguía saliendo la cabecera del grupo de antes, como «ZALEJANDRO (1)». Ahora se quita.
+- **Desplegable de programador:** el botón «Filtrar» sale arriba, a la derecha del buscador (más corto), siempre a la vista aunque la lista sea larga. El recuento «N de 5 seleccionados» sigue abajo.
+
 ## 1.36.1
 
 - **«Fuente:» busca donde estás:** la búsqueda respeta los filtros de arriba de Octo tal como estén y ya no los cambia. Con Current busca en tus tareas; con All, en las de todos (Octo carga todas las páginas de esa lista y se queda con las que tienen el fuente). Lo mismo con los filtros de aplicación y de estado: el estado de una tarea es el entorno en el que está, así que con el estado en PRG no salen las tareas ya subidas a pruebas; con Open sí.

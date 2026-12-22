@@ -488,6 +488,9 @@
     '.oeg-dd-item{display:flex;align-items:center;gap:6px;padding:1px 2px;cursor:pointer;white-space:nowrap;}',
     '.oeg-dd-item.oeg-dis{opacity:.45;cursor:default;}',
     '.oeg-dd-item .oeg-n{opacity:.7;}',
+    '.oeg-dd-top{display:flex;align-items:center;gap:6px;margin-bottom:4px;}',
+    '.oeg-dd-top .oeg-dd-search{flex:1 1 auto;width:auto;min-width:0;margin-bottom:0;}',
+    '.oeg-dd-top .oeg-dd-go{flex:0 0 auto;}',
     '.oeg-dd-foot{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;opacity:.85;}',
     '.oeg-dd-foot a{color:' + FG + ' !important;}',
     '.oeg-note{flex-basis:100%;font-size:11px;font-style:italic;opacity:.8;}',    // All pages of the task list loaded into one (see patcher.js): Octo's pager is useless.
@@ -840,7 +843,10 @@
     panel.addEventListener('click', function (ev) { ev.stopPropagation(); });
     var search = document.createElement('input'); search.type = 'text'; search.className = 'oeg-dd-search';
     search.placeholder = 'Buscar programador...'; search.value = dd.search;
-    panel.appendChild(search);
+    // Search box and «Filtrar» on one line at the top: always in sight, above the list.
+    var top = document.createElement('div'); top.className = 'oeg-dd-top';
+    top.appendChild(search);
+    panel.appendChild(top);
     var listEl = document.createElement('div'); listEl.className = 'oeg-dd-list';
     var pending = dd.pending || selected;          // ticks in the panel: applied when it closes
     var full = pending.length >= MAX_PROGRAMMERS;
@@ -872,7 +878,7 @@
     go.title = 'Aplicar la selección (también al pulsar fuera; Escape la descarta)';
     go.style.setProperty('--oeg-c', '#3b82f6'); go.style.setProperty('--oeg-on-fg', '#ffffff');
     go.addEventListener('click', function (ev) { ev.stopPropagation(); setOpen(false); });
-    foot.appendChild(go);
+    top.appendChild(go);
     panel.appendChild(foot);
 
     function applySearch() {
@@ -2522,6 +2528,10 @@
     }
     // No tasks: keep the bar (and the programmer dropdown) usable below Octo's filters.
     if (!octoProgDD()) { return; }                       // not the Work Management view
+    // The group headers of the last list (e.g. «ZALEJANDRO (1)») go too: no task is left under them.
+    if (taskBar && taskBar.parentNode) {
+      Array.prototype.forEach.call(taskBar.parentNode.querySelectorAll(':scope > .oeg-group'), function (g) { g.remove(); });
+    }
     if (!taskBar || !isInside(taskBar, document.body)) {
       var row = octoFilterRow();
       if (!row || !row.parentNode) { return; }

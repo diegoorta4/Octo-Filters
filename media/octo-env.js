@@ -2528,7 +2528,7 @@
     }
     // No tasks: keep the bar (and the programmer dropdown) usable below Octo's filters.
     if (!octoProgDD()) { return; }                       // not the Work Management view
-    // The group headers of the last list (e.g. «ZALEJANDRO (1)») go too: no task is left under them.
+    // The group headers of the last list (e.g. «PROGRAMADOR (1)») go too: no task is left under them.
     if (taskBar && taskBar.parentNode) {
       Array.prototype.forEach.call(taskBar.parentNode.querySelectorAll(':scope > .oeg-group'), function (g) { g.remove(); });
     }

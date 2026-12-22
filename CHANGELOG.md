@@ -2,7 +2,7 @@
 
 ## 1.36.2
 
-- **Lista de tareas vacía sin cabeceras viejas:** cuando con los filtros no quedaba ninguna tarea (por ejemplo, buscando un fuente en Current que solo tiene otro programador), seguía saliendo la cabecera del grupo de antes, como «ZALEJANDRO (1)». Ahora se quita.
+- **Lista de tareas vacía sin cabeceras viejas:** cuando con los filtros no quedaba ninguna tarea (por ejemplo, buscando un fuente en Current que solo tiene otro programador), seguía saliendo la cabecera del grupo de antes, como «PROGRAMADOR (1)». Ahora se quita.
 - **Desplegable de programador:** el botón «Filtrar» sale arriba, a la derecha del buscador (más corto), siempre a la vista aunque la lista sea larga. El recuento «N de 5 seleccionados» sigue abajo.
 
 ## 1.36.1

@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.37.0
+
+- **Paletas para los colores del árbol:** nuevo ajuste `octoFilters.arbolPaleta`, un desplegable en los Ajustes de VS Code para elegir los colores del título de la tarea y de su árbol de fuentes sin escribir ningún código de color: **Según el tema** (por defecto), **Oscura**, **Pastel**, **Clara** o **Sin colores** (como antes de la 1.34.0).
+- **Según el tema:** con un tema oscuro, tonos suaves (tarea azul cielo, entorno melocotón, tipo lavanda y fuentes gris claro); con uno claro, esos mismos tonos más oscuros, para que se lean sobre blanco. Cambia sola, al momento, al cambiar de tema. Cada opción del desplegable dice qué colores lleva.
+- **Comando «Octo-Filters: colores del árbol de tareas…»** (Ctrl+Shift+P): una lista con la paleta y los cuatro niveles (tarea, entorno, tipo y fuentes), cada uno con una muestra de su color. Se elige la paleta, o el color de un nivel de una lista de colores con nombre (para tema oscuro y para tema claro) o escribiéndolo; también «Quitar los colores propios». Se guarda en los ajustes de usuario y, al cerrar la lista, ofrece recargar la ventana una sola vez.
+- **`octoFilters.arbolColores` más fácil:** ahora cambia solo los niveles que se rellenen, encima de la paleta (los vacíos toman el de la paleta). En `settings.json` cada valor lleva al lado un cuadrado con su color y, al pasar el ratón por encima, el selector de color de VS Code. Al escribir el ajuste, el autocompletado ofrece plantillas ya rellenas (tema oscuro, tema claro o vacía). Además de cualquier color CSS, admite colores del tema de VS Code por su nombre, p. ej. `charts.green` o `textLink.foreground`.
+
 ## 1.36.2
 
 - **Lista de tareas vacía sin cabeceras viejas:** cuando con los filtros no quedaba ninguna tarea (por ejemplo, buscando un fuente en Current que solo tiene otro programador), seguía saliendo la cabecera del grupo de antes, como «PROGRAMADOR (1)». Ahora se quita.

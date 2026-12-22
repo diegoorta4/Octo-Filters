@@ -90,7 +90,10 @@ and what kind of object it is, and filter or group by both. It also sorts and fi
   environment and, inside, by exact type (`*FILE.DSPF`, `*PGM.RPGLE`…), closed at first. Each
   source shows `NAME [ENVIRONMENT - STATUS - TYPE] - description`; **double click** opens it as from
   Octo's Solutions tab. Turned off with `octoFilters.arbolTareas`. The colours of the task title and of
-  each level of the tree (environment, type, member) can be chosen with `octoFilters.arbolColores`.
+  each level of the tree (environment, type, member) come from a palette, chosen in a drop-down with
+  `octoFilters.arbolPaleta` (*From the theme* by default, Dark, Pastel, Light or No colours); single
+  levels can be changed over it with `octoFilters.arbolColores`, which has VS Code's colour picker.
+  Easier: the **Octo-Filters: task tree colours…** command, with a sample of each colour.
   **Right click** on a source: Open with (Solution Editor, Component Editor), Checkout, Promote, Move,
   Add to Build Queue, Compare with Production and Compare with Revision, as in its Solutions menu.
   The tree is read again when unfolded, when going back to the list and on Octo's refresh.
@@ -253,7 +256,10 @@ Encima de la lista de tareas aparece otra barra:
   RDi: por entorno y, dentro, por tipo exacto (`*FILE.DSPF`, `*PGM.RPGLE`…), que salen cerrados.
   Cada fuente sale como `NOMBRE [ENTORNO - ESTADO - TIPO] - descripción`; con **doble clic** se abre
   como desde la pestaña Solutions de Octo. Se quita con `octoFilters.arbolTareas`. El color del título
-  de la tarea y de cada nivel del árbol (entorno, tipo, miembro) se elige con `octoFilters.arbolColores`.
+  de la tarea y de cada nivel del árbol (entorno, tipo, miembro) sale de una paleta que se elige en un
+  desplegable con `octoFilters.arbolPaleta` (*Según el tema* por defecto, Oscura, Pastel, Clara o Sin
+  colores); encima, se puede cambiar algún nivel con `octoFilters.arbolColores`, con el selector de color.
+  Más fácil: el comando **Octo-Filters: colores del árbol de tareas…**, con una muestra de cada color.
   Con el **botón derecho** sobre un fuente: Open with (Solution Editor, Component Editor), Checkout,
   Promote, Move, Add to Build Queue, Compare with Production y Compare with Revision, como en su menú
   de Solutions. El árbol se vuelve a leer al desplegarlo, al volver a la lista y al actualizar Octo.
@@ -336,7 +342,8 @@ español o en inglés, según el idioma de VS Code:
 | `octoFilters.tituloComparar` | Comparar fuentes: la pestaña dice la biblioteca y el fichero de cada lado (activado por defecto) |
 | `octoFilters.titulosFinos` | Con un tema de IBM i: RDi Colors: títulos de Octo sin negrita ni sombra «grabada». Es la casilla «Títulos finos» de la lista de tareas (activado por defecto) |
 | `octoFilters.arbolTareas` | Lista de tareas: flecha ▸ para desplegar los fuentes de cada tarea en árbol; doble clic abre el fuente (activado por defecto) |
-| `octoFilters.arbolColores` | Lista de tareas: color CSS del título de la tarea (`tarea`) y de cada nivel del árbol (`entorno`, `tipo`, `miembro`). Vacío: el color del título de la tarea, como hasta ahora |
+| `octoFilters.arbolPaleta` | Lista de tareas: paleta de colores del título de la tarea y de su árbol: `tema` (por defecto; tonos suaves con tema oscuro y más oscuros con tema claro, cambia sola), `oscura`, `pastel`, `clara` o `ninguna` (todo con el color del título, como antes de la 1.34.0) |
+| `octoFilters.arbolColores` | Lista de tareas: cambia sobre la paleta el color del título de la tarea (`tarea`) o de algún nivel del árbol (`entorno`, `tipo`, `miembro`). Color CSS o del tema de VS Code (`charts.green`); en `settings.json`, con selector de color. Vacío: el de la paleta |
 | `octoFilters.tareasEnUnaLinea` | Lista de tareas: cada tarea en una línea: título y «[APP ESTADO PROGRAMADOR]», sin la línea App / Status / Programmer (activado por defecto) |
 | `octoFilters.fuentesEnUnaLinea` | Solutions: cada fuente en una línea (nombre + librería); oculta Environment, Status y Type (activado por defecto) |
 | `octoFilters.colorear` | Colorear o no cada fuente según su entorno (y el valor App según su aplicación) |
@@ -351,6 +358,7 @@ Los valores «por defecto» solo cuentan la primera vez. Después manda lo que c
 
 - **Octo-Filters: aplicar colores en Octo**
 - **Octo-Filters: quitar (dejar Octo como estaba)**
+- **Octo-Filters: colores del árbol de tareas…**: paleta y color de cada nivel del árbol, con muestras
 - **Octo-Filters: mostrar/ocultar fechas de línea** (Mayús+Alt+F2)
 - **Octo-Filters: buscar por fecha…** (Mayús+F2)
 - **Octo-Filters: siguiente línea por fecha** (Alt+F3) y **anterior línea por fecha** (Mayús+Alt+F3)

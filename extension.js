@@ -4,11 +4,13 @@ const fs = require('fs');
 const path = require('path');
 const patcher = require('./patcher');
 const { activateLineDates } = require('./lineDates');
+const { treeColors, chooseTreeColors } = require('./treeColors');
 
 const OCTO_ID = 'remainsoftware.octo-tdoms';
 const SECTION = 'octoFilters';
 let ctx;
 let log;
+let choosingColors = false;   // «Colores del árbol…» abierto
 
 const TASK_GROUP_MAP = { 'ninguna': 'none', 'app': 'app', 'programador': 'prog', 'app-programador': 'app,prog', 'programador-app': 'prog,app' };
 
@@ -36,7 +38,7 @@ function settings() {
       cascadeColors: c.get('tonosPorNivel', true),
       thinTitles: c.get('titulosFinos', true),
       taskTree: c.get('arbolTareas', true),
-      treeColors: c.get('arbolColores', {})
+      treeColors: treeColors(c)
     }
   };
 }
@@ -254,6 +256,16 @@ function activate(context) {
     // Double click on a source of the task tree (task list): opened by Octo's own handler, as from
     // the Solutions tab. The view sends the source record and its session as JSON.
     vscode.commands.registerCommand('octoFilters.abrirSolucion', openSolution),
+    // «Colores del árbol…»: paleta y colores de cada nivel en una lista, sin tocar el JSON. Mientras
+    // está abierto no se vuelve a parchear Octo en cada cambio: una vez al cerrar (un solo aviso).
+    vscode.commands.registerCommand('octoFilters.coloresArbol', async () => {
+      choosingColors = true;
+      try {
+        await chooseTreeColors(ctx, SECTION, () => { if (settings().enabled) { applyAll({ silent: true }); } });
+      } finally {
+        choosingColors = false;
+      }
+    }),
     // Same as «mostrar/ocultar fechas de línea», with a short title for the editor's right-click menu.
     vscode.commands.registerCommand('octoFilters.alternarFechasLineaMenu', async () => {
       const cfg = vscode.workspace.getConfiguration(SECTION);
@@ -277,6 +289,7 @@ function activate(context) {
       // fechasLinea solo decora el editor: no hace falta volver a parchear Octo.
       if (!e.affectsConfiguration(SECTION) || e.affectsConfiguration(SECTION + '.activado') ||
           e.affectsConfiguration(SECTION + '.fechasLinea')) { return; }
+      if (choosingColors) { return; }   // lo hace «Colores del árbol…» al cerrar
       if (settings().enabled) { applyAll({ silent: true }); }
     }),
     // Octo instalado o actualizado mientras VS Code está abierto.

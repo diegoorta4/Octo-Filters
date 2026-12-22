@@ -494,7 +494,11 @@
     '.oeg-dd-foot{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;opacity:.85;}',
     '.oeg-dd-foot a{color:' + FG + ' !important;}',
     '.oeg-note{flex-basis:100%;font-size:11px;font-style:italic;opacity:.8;}',    // All pages of the task list loaded into one (see patcher.js): Octo's pager is useless.
-    'body.oeg-all-loaded pagination{display:none !important;}'
+    'body.oeg-all-loaded pagination{display:none !important;}',
+    // Tree palette «tema» (octoFilters.arbolPaleta): soft tones with a dark theme and the same tones,
+    // darker, with a light one. VS Code switches the body class, so it follows a theme change at once.
+    'body{--oeg-tree-tarea:#7DD3FC;--oeg-tree-entorno:#FDBA74;--oeg-tree-tipo:#C4B5FD;--oeg-tree-miembro:#CBD5E1;}',
+    'body.vscode-light,body.vscode-high-contrast-light{--oeg-tree-tarea:#0369A1;--oeg-tree-entorno:#C2410C;--oeg-tree-tipo:#6D28D9;--oeg-tree-miembro:#475569;}'
   ].join('\n');
 
   function addStyles() {
@@ -1851,7 +1855,8 @@
   // details view) are listed below it, by environment and type (*FILE.DSPF, *PGM.RPGLE...). They are
   // asked to the TD/OMS server with the view's own session (ConnectionInfo, exposed by patcher.js).
   var TASK_TREE = CFG.taskTree !== false;
-  // Colours of the task and of each level of its tree (octoFilters.arbolColores).
+  // Colours of the task and of each level of its tree: octoFilters.arbolPaleta with, over it,
+  // octoFilters.arbolColores (extension.js joins them; theme colours come as var(--vscode-...)).
   // An empty one keeps the colour of the task title, as before.
   var TREE_COLORS = (function (c) {
     c = c || {};
@@ -2130,7 +2135,11 @@
         info.style.setProperty('color', info.getAttribute('data-oeg-c0'), 'important');
       }
     }
-    if (el.style.getPropertyValue('color') !== TREE_COLORS.task) { el.style.setProperty('color', TREE_COLORS.task, 'important'); }
+    // Compared with a mark: the browser gives back «#6CB6FF» or «var(...)» in other words (rgb...).
+    if (el.getAttribute('data-oeg-tc') !== TREE_COLORS.task || !el.style.getPropertyValue('color')) {
+      el.style.setProperty('color', TREE_COLORS.task, 'important');
+      el.setAttribute('data-oeg-tc', TREE_COLORS.task);
+    }
   }
 
   function toggleTree(app, fix) {

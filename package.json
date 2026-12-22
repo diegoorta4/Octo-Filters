@@ -2,7 +2,7 @@
   "name": "octo-filters",
   "displayName": "Octo-Filters",
   "description": "%description%",
-  "version": "1.36.2",
+  "version": "1.37.0",
   "publisher": "diegoorta",
   "icon": "images/icon.png",
   "license": "MIT",
@@ -42,6 +42,10 @@
       {
         "command": "octoFilters.quitar",
         "title": "%command.quitar%"
+      },
+      {
+        "command": "octoFilters.coloresArbol",
+        "title": "%command.coloresArbol%"
       },
       {
         "command": "octoFilters.addToBuildQueue",
@@ -317,17 +321,30 @@
           "default": true,
           "description": "%arbolTareas%"
         },
+        "octoFilters.arbolPaleta": {
+          "type": "string",
+          "enum": [ "tema", "oscura", "pastel", "clara", "ninguna" ],
+          "enumItemLabels": [ "%arbolPaleta.tema.label%", "%arbolPaleta.oscura.label%", "%arbolPaleta.pastel.label%", "%arbolPaleta.clara.label%", "%arbolPaleta.ninguna.label%" ],
+          "enumDescriptions": [ "%arbolPaleta.tema%", "%arbolPaleta.oscura%", "%arbolPaleta.pastel%", "%arbolPaleta.clara%", "%arbolPaleta.ninguna%" ],
+          "default": "tema",
+          "description": "%arbolPaleta%"
+        },
         "octoFilters.arbolColores": {
           "type": "object",
-          "description": "%arbolColores%",
+          "markdownDescription": "%arbolColores%",
           "properties": {
-            "tarea": { "type": "string", "default": "", "description": "%arbolColores.tarea%" },
-            "entorno": { "type": "string", "default": "", "description": "%arbolColores.entorno%" },
-            "tipo": { "type": "string", "default": "", "description": "%arbolColores.tipo%" },
-            "miembro": { "type": "string", "default": "", "description": "%arbolColores.miembro%" }
+            "tarea": { "type": "string", "format": "color", "default": "", "markdownDescription": "%arbolColores.tarea%" },
+            "entorno": { "type": "string", "format": "color", "default": "", "markdownDescription": "%arbolColores.entorno%" },
+            "tipo": { "type": "string", "format": "color", "default": "", "markdownDescription": "%arbolColores.tipo%" },
+            "miembro": { "type": "string", "format": "color", "default": "", "markdownDescription": "%arbolColores.miembro%" }
           },
           "additionalProperties": false,
-          "default": { "tarea": "", "entorno": "", "tipo": "", "miembro": "" }
+          "default": { "tarea": "", "entorno": "", "tipo": "", "miembro": "" },
+          "defaultSnippets": [
+            { "label": "%arbolColores.snippet.oscura%", "body": { "tarea": "#6CB6FF", "entorno": "#F69D50", "tipo": "#DCBDFB", "miembro": "#ADBAC7" } },
+            { "label": "%arbolColores.snippet.clara%", "body": { "tarea": "#0969DA", "entorno": "#BC4C00", "tipo": "#8250DF", "miembro": "#57606A" } },
+            { "label": "%arbolColores.snippet.vacia%", "body": { "tarea": "${1}", "entorno": "${2}", "tipo": "${3}", "miembro": "${4}" } }
+          ]
         },
         "octoFilters.tareasEnUnaLinea": {
           "type": "boolean",

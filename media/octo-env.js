@@ -1158,7 +1158,11 @@
   function groupActions(g) {
     var box = document.createElement('span');
     box.className = 'oeg-gact';
+    // Build Queue only compiles from development: no button on a group of another environment
+    // (the server answers «… not found in fix» for a source in TEST).
+    var genv = /(?:^|\/)env=([^/]*)/.exec(g.dataset.oegPath || '');
     GROUP_ACTIONS.forEach(function (a) {
+      if (a.menu[0] === 'Add to Build Queue' && genv && BQ_ENVS.indexOf(String(genv[1]).trim().toUpperCase()) < 0) { return; }
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'oeg-gbtn';
@@ -2328,7 +2332,8 @@
       } catch (e) { err = e; }
     }
     if (fallback) { return fallback; }
-    throw err || new Error('Octo no ha cargado la tarjeta de un fuente: recarga la ventana.');
+    // No card class: Octo was opened before Octo-Filters patched it (e.g. just updated).
+    throw err || new Error('Octo se abrió antes de actualizar Octo-Filters: recarga la ventana (Ctrl+Shift+P → «Developer: Reload Window»).');
   }
 
   function treeToast(text, x, y) {
@@ -2387,6 +2392,11 @@
           if (probe && a.id === 'checkout' && probe.canCheckout) { off = !probe.canCheckout(); }
           if (probe && (a.id === 'cmpProd' || a.id === 'cmpRev') && probe.isSourceAvailable) { off = !probe.isSourceAvailable(); }
         } catch (e) { off = false; }
+        // Build Queue only from development (PRG): elsewhere the server does not find the source.
+        if (a.id === 'bq' && BQ_ENVS.indexOf(String(rec.environmentCode || '').trim().toUpperCase()) < 0) {
+          off = true;
+          it.title = 'Solo para fuentes en desarrollo (' + BQ_ENVS.join(', ') + '): haz antes un Checkout';
+        }
         if (off) { it.classList.add('oeg-off'); }
         var ic = document.createElement('i');
         ic.className = a.icon;

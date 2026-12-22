@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.37.2
+
+- **Add to Build Queue solo en desarrollo:** en el menú del clic derecho del árbol de tareas sale apagado si el fuente no está en desarrollo (PRG), y los botones de grupo de Solutions ya no lo ofrecen en los grupos de otros entornos. Desde TEST el servidor no encuentra el fuente y daba «… not found in fix». Como el icono de cada fuente, que ya salía solo en desarrollo.
+- **Aviso más claro en el menú del árbol:** si Octo se abrió antes de actualizar Octo-Filters, el menú dice cómo recargar la ventana (Ctrl+Shift+P → «Developer: Reload Window»).
+
 ## 1.37.1
 
 - **Copys separadas en el árbol de tareas:** los miembros de un fichero fuente con otro nombre (las copys de QCPYSRC) llegan como `*FILE.PF`, igual que los ficheros físicos, y se mezclaban con ellos. Ahora van en su propio grupo, «*FILE.PF · QCPYSRC», y cada línea dice el fichero, «MICOPY (QCPYSRC)», como en la pestaña Solutions.
